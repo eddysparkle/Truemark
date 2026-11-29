@@ -35,7 +35,130 @@
     }
     a { color: var(--green); text-decoration: none; font-weight: 600; }
     a:hover { text-decoration: underline; }
-    .shell { max-width: 1100px; margin: 0 auto; padding: 0 16px 64px; }
+    .shell {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 14px 64px;
+      width: 100%;
+      overflow-x: hidden;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin: 0;
+
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+    }
+    .grid, .grid-2 {
+      min-width: 0;
+      width: 100%;
+    }
+    .grid-2 > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+    label {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 0 0 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    input, select, textarea, button {
+      max-width: 100%;
+    }
+    input[type="text"],
+    input[type="email"],
+    input[type="number"],
+    input[type="url"],
+    input[type="file"],
+    input:not([type]),
+    select,
+    textarea {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin-top: 6px;
+      padding: 12px 12px;
+      border-radius: 12px;
+      border: 1px solid #cfe0d8;
+      background: #fafcfb;
+      font: inherit;
+      font-size: 0.95rem;
+      color: var(--ink);
+      box-sizing: border-box;
+    }
+    input[type="file"] {
+      padding: 10px;
+      background: #fff;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+      width: 100%;
+      max-width: 100%;
+    }
+    .btn {
+      max-width: 100%;
+    }
+    .bulk-format {
+      max-width: 100%;
+      overflow: hidden;
+    }
+    .bulk-format-code {
+      display: block;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      max-width: 100%;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      padding: 8px 10px;
+      background: #fff;
+      border-radius: 8px;
+      border: 1px solid #d7ebe2;
+      box-sizing: border-box;
+      margin: 4px 0;
+    }
+    #bulkCsv {
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+    .product-item {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .code-out {
+      max-width: 100%;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    @media (max-width: 720px) {
+      .grid-2 {
+        grid-template-columns: 1fr !important;
+      }
+      .shell {
+        padding-left: 12px;
+        padding-right: 12px;
+      }
+      .card {
+        padding: 16px !important;
+      }
+    }
+
     
     .brand {
       display: flex; align-items: center; gap: 10px;
@@ -193,7 +316,8 @@
     }
     .stat .sub { margin-top: 2px; font-size: 0.75rem; color: var(--muted); }
     .grid { display: grid; gap: 14px; }
-    @media (min-width: 900px) { .grid-2 { grid-template-columns: 1.1fr 0.9fr; } }
+    @media (min-width: 900px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 899px) { .grid-2 { grid-template-columns: 1fr !important; } }
     .card {
       background: var(--card); border: 1px solid var(--line);
       border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
@@ -249,7 +373,7 @@
     .product-list { margin-top: 12px; }
     .bulk-format {
       background: #f3faf6;
-      border: 1px solid var(--border);
+      border: 1px solid var(--line);
       border-radius: 12px;
       padding: 12px;
       margin: 10px 0 14px;
@@ -265,20 +389,24 @@
     .bulk-format-code {
       display: block;
       font-size: 0.78rem;
-      line-height: 1.4;
+      line-height: 1.45;
       padding: 8px 10px;
       background: #fff;
       border-radius: 8px;
       border: 1px solid #d7ebe2;
       overflow-x: auto;
-      white-space: pre;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      max-width: 100%;
       margin: 4px 0;
+      box-sizing: border-box;
     }
     #bulkCsv {
       width: 100%;
       min-height: 120px;
       border-radius: 12px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--line);
       padding: 12px;
       font: inherit;
       font-size: 0.9rem;
