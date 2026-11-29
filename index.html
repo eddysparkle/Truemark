@@ -138,6 +138,25 @@
       </form>
     </section>
 
+
+    <section class="auth-code-section" id="authCodeSection">
+      <h2>Verify pack authentication code</h2>
+      <p class="buy-note">Manufacturer-issued codes only. Not a NAFDAC registration check.</p>
+      <form id="authCodeForm" class="auth-code-form">
+        <input
+          type="text"
+          id="authCodeInput"
+          name="auth_code"
+          placeholder="Enter code from pack"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+        >
+        <button type="submit" id="authCodeBtn" class="chip-btn">Verify code</button>
+      </form>
+      <div id="authCodeResult" class="auth-code-result" hidden></div>
+    </section>
+
     <section class="categories-section" id="categories">
       <div class="section-heading">
         <h2>Explore categories</h2>
@@ -200,6 +219,15 @@
           Check NAFDAC number
         </button>
       </div>
+
+      <div class="manual-nafdac auth-code-manual">
+        <label for="scannerAuthCodeInput">Manufacturer authentication code</label>
+        <input id="scannerAuthCodeInput" type="text" placeholder="Code printed on pack" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button id="scannerAuthCodeBtn" type="button" class="scan-again-button">
+          Verify authentication code
+        </button>
+      </div>
+
 
       <p class="scanner-description">
         Choose barcode scanning for products with a barcode, or label scanning for products without one.
