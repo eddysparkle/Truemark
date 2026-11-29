@@ -76,7 +76,7 @@ const API_BASE = "https://truemark-ai.edialeeghonghon.workers.dev";
 
 function getAuthToken() {
   try {
-    return localStorage.getItem("truemarkAuthToken") || "";
+    return localStorage.getItem("truemark_auth_token") || localStorage.getItem("truemarkAuthToken") || "";
   } catch {
     return "";
   }
@@ -1158,7 +1158,7 @@ function displayProduct(product, barcode, sources = [], options = {}) {
     typeof image === "string" &&
     image.length > 24 &&
     (/^https?:\/\//i.test(image) ||
-      /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(image));
+      (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(image) && image.length > 8000));
   const imageHtml = imageOk
     ? '<img src="' +
       escapeHTML(image) +
