@@ -282,6 +282,78 @@ function saveScan(identifier, name, method) {
     displayHistory();
 
 document.addEventListener("click", function (ev) {
+  const wa = ev.target && ev.target.closest ? ev.target.closest(".whatsapp-share-btn") : null;
+  if (wa) {
+    ev.preventDefault();
+    const box = document.getElementById("scanResult") || document.getElementById("authCodeResult");
+    const titleEl = box ? box.querySelector("h3, .auth-card-title, strong") : null;
+    const title = titleEl ? titleEl.textContent : "TrueMark check";
+    const lines = [];
+    if (box) {
+      box.querySelectorAll(".product-details p, .auth-card-lead").forEach(function (p) {
+        const t = (p.textContent || "").trim();
+        if (t) lines.push(t);
+      });
+    }
+    whatsAppShareResult(title, lines.slice(0, 8));
+    return;
+  }
+  const sw = ev.target && ev.target.closest ? ev.target.closest(".save-watch-btn") : null;
+  if (sw) {
+    ev.preventDefault();
+    const box = document.getElementById("scanResult");
+    let name = "";
+    let brand = "";
+    let barcode = "";
+    if (box) {
+      box.querySelectorAll(".product-details p").forEach(function (p) {
+        const t = (p.textContent || "").trim();
+        if (/^Product:/i.test(t)) name = t.replace(/^Product:\s*/i, "");
+        if (/^Brand:/i.test(t)) brand = t.replace(/^Brand:\s*/i, "");
+        if (/^Barcode:/i.test(t)) barcode = t.replace(/^Barcode:\s*/i, "");
+      });
+    }
+    if (!name) name = "Saved product";
+    addToWatchlist({ name: name, brand: brand, barcode: barcode });
+    return;
+  }
+  const wi = ev.target && ev.target.closest ? ev.target.closest(".watch-item") : null;
+  if (wi) {
+    const n = wi.getAttribute("data-watch-name");
+    const search = document.getElementById("productSearch");
+    if (search && n) {
+      search.value = n;
+      const form = document.getElementById("searchForm");
+      if (form) form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", { cancelable: true }));
+    }
+  }
+});
+
+document.querySelectorAll(".history-filter").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    document.querySelectorAll(".history-filter").forEach(function (b) {
+      b.classList.remove("active");
+    });
+    btn.classList.add("active");
+    const filter = btn.getAttribute("data-filter") || "all";
+    const items = document.querySelectorAll("#historyList .history-item, #historyList > *");
+    items.forEach(function (el) {
+      const text = (el.textContent || "").toLowerCase();
+      let show = true;
+      if (filter === "matched") {
+        show = !/no match|not found|unavailable|not identified/.test(text);
+      } else if (filter === "unmatched") {
+        show = /no match|not found|unavailable|not identified/.test(text);
+      }
+      el.style.display = show ? "" : "none";
+    });
+  });
+});
+
+renderWatchlist();
+
+
+document.addEventListener("click", function (ev) {
   const btn = ev.target && ev.target.closest ? ev.target.closest(".share-result-btn") : null;
   if (!btn) return;
   ev.preventDefault();
