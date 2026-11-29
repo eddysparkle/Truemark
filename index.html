@@ -174,6 +174,16 @@
       </div>
     </section>
 
+    <section class="watchlist-section" id="watchlistSection">
+      <div class="section-heading">
+        <h2>Saved products</h2>
+        <span>Your watchlist</span>
+      </div>
+      <div id="watchlistList" class="history-list">
+        <p class="buy-note" id="watchlistEmpty">Save products from a result to check them again later.</p>
+      </div>
+    </section>
+
     <section class="history-section" id="history">
       <div class="history-header">
         <h2>Recent activity</h2>
@@ -181,6 +191,11 @@
           <button id="viewHistory" type="button" class="chip-btn">View all</button>
           <button id="clearHistory" type="button" class="chip-btn chip-btn-danger">Clear history</button>
         </div>
+      </div>
+      <div class="history-filters" id="historyFilter">
+        <button type="button" class="chip-btn history-filter active" data-filter="all">All</button>
+        <button type="button" class="chip-btn history-filter" data-filter="matched">Matched</button>
+        <button type="button" class="chip-btn history-filter" data-filter="unmatched">No match</button>
       </div>
       <div id="historyList" class="history-list"></div>
     </section>
