@@ -452,6 +452,95 @@
     .footer-note {
       margin-top: 12px; text-align: center; font-size: 0.75rem; color: var(--muted); line-height: 1.5;
     }
+  
+    .field {
+      margin: 0 0 12px;
+      width: 100%;
+      max-width: 100%;
+    }
+    .field label {
+      display: block;
+      margin: 0 0 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .field input {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      -webkit-appearance: none;
+      appearance: none;
+      font-size: 16px; /* prevents iOS zoom */
+    }
+    .bulk-guide {
+      background: #f0f6f3;
+      border: 1px dashed #9fc9b5;
+      border-radius: 12px;
+      padding: 12px;
+      margin: 0 0 14px;
+    }
+    .bulk-guide-label {
+      margin: 0 0 10px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #6a7f74;
+    }
+    .bulk-cols {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .bulk-cols span {
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #fff;
+      border: 1px solid #d0e5da;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--green);
+    }
+    .bulk-guide-example {
+      margin: 0 0 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .bulk-guide-sample {
+      margin: 0 0 8px;
+      padding: 10px 12px;
+      background: #fff;
+      border-radius: 10px;
+      border: 1px solid #d7ebe2;
+      font-size: 0.82rem;
+      line-height: 1.4;
+      word-break: break-word;
+      color: var(--ink);
+    }
+    .bulk-guide-note {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .bulk-type-label {
+      display: block;
+      margin: 0 0 8px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    #bulkCsv {
+      font-size: 16px;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
   </style>
 </head>
 <body>
@@ -599,14 +688,30 @@
       <div class="card">
         <h2>Add one product</h2>
         <p class="hint">Listed as manufacturer-registered — not NAFDAC verification. Re-save the same name with a new photo to update images.</p>
-        <label>Name * <input id="prodName" placeholder="e.g. Lonart Tablets" /></label>
-        <label>Brand <input id="prodBrand" placeholder="e.g. Bliss GVS" /></label>
-        <label>Barcode / GTIN <input id="prodBarcode" placeholder="Optional" /></label>
-        <label>NAFDAC (if any) <input id="prodNafdac" placeholder="Optional" /></label>
-        <label>Category <input id="prodCategory" placeholder="e.g. Health &amp; medicines" /></label>
-        <label>Product image
+        <div class="field">
+          <label for="prodName">Name *</label>
+          <input id="prodName" type="text" inputmode="text" autocomplete="off" placeholder="e.g. Lonart Tablets" />
+        </div>
+        <div class="field">
+          <label for="prodBrand">Brand</label>
+          <input id="prodBrand" type="text" inputmode="text" autocomplete="organization" placeholder="e.g. Bliss GVS" />
+        </div>
+        <div class="field">
+          <label for="prodBarcode">Barcode / GTIN</label>
+          <input id="prodBarcode" type="text" inputmode="numeric" autocomplete="off" placeholder="Optional" />
+        </div>
+        <div class="field">
+          <label for="prodNafdac">NAFDAC (if any)</label>
+          <input id="prodNafdac" type="text" inputmode="text" autocomplete="off" placeholder="Optional" />
+        </div>
+        <div class="field">
+          <label for="prodCategory">Category</label>
+          <input id="prodCategory" type="text" inputmode="text" autocomplete="off" placeholder="e.g. Health medicines" />
+        </div>
+        <div class="field">
+          <label for="prodImage">Product image</label>
           <input id="prodImage" type="file" accept="image/*" />
-        </label>
+        </div>
         <p class="hint">Optional pack photo — compressed before save.</p>
         <div id="prodImagePreview" class="msg"></div>
         <div class="btn-row">
@@ -616,18 +721,36 @@
 
       <div class="card" id="bulkCard">
         <h2>Bulk upload</h2>
-        <p class="hint"><strong>Approved businesses only.</strong> Max 50 products per upload. Within your plan limit.</p>
-        <div class="bulk-format">
-          <p class="bulk-format-title">Line format</p>
-          <code class="bulk-format-code">name,brand,barcode,nafdac,category</code>
-          <p class="hint" style="margin-top:8px;margin-bottom:0">Empty fields still need commas:</p>
-          <code class="bulk-format-code">Lonart Tablets,Bliss GVS,,04-1234,Health &amp; medicines</code>
+        <p class="hint"><strong>Approved businesses only.</strong> Up to 50 products per upload (within your plan limit).</p>
+
+        <div class="bulk-guide" aria-hidden="true">
+          <p class="bulk-guide-label">Read only — example (do not type here)</p>
+          <div class="bulk-cols">
+            <span>name</span>
+            <span>brand</span>
+            <span>barcode</span>
+            <span>nafdac</span>
+            <span>category</span>
+          </div>
+          <p class="bulk-guide-example">Example line:</p>
+          <p class="bulk-guide-sample">Lonart Tablets, Bliss GVS, , 04-1234, Health medicines</p>
+          <p class="bulk-guide-note">Use commas between fields. Skip a value by leaving it blank between commas.</p>
         </div>
-        <label for="bulkCsv">Paste product lines here</label>
-        <textarea id="bulkCsv" rows="6" placeholder="Product A,Brand A,1234567890123,,Category&#10;Product B,Brand B,,04-5678,Cosmetics"></textarea>
+
+        <label class="bulk-type-label" for="bulkCsv">Type or paste your products in this box only</label>
+        <textarea
+          id="bulkCsv"
+          rows="7"
+          inputmode="text"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          placeholder="Lonart Tablets,Bliss GVS,,04-1234,Health medicines"
+        ></textarea>
+        <p class="hint">One product per line. This is the only bulk field that accepts typing.</p>
         <div class="btn-row" style="margin-top:12px">
           <button type="button" class="btn btn-primary" id="btnBulkUpload">Upload products</button>
-          <button type="button" class="btn btn-secondary" id="btnBulkClear">Clear</button>
+          <button type="button" class="btn btn-secondary" id="btnBulkClear">Clear box</button>
         </div>
         <p class="msg" id="bulkMsg"></p>
       </div>
