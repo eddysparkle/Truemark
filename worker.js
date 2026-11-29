@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '8.3.1';
+const VERSION = '8.4.0';
 const DEFAULT_ORIGIN = 'https://eddysparkle.github.io';
 const AI_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
 const MAX_JSON_BYTES = 1_000_000;
@@ -388,6 +388,67 @@ function mapStatusToClassification(status) {
   if (s === 'not_found' || s === 'unverified' || s === 'not_verified') return CLASSIFICATION.unverified;
   return CLASSIFICATION.unverified;
 }
+
+
+/** Seed high-risk / common Nigerian consumer products into internal catalogue (idempotent). */
+async function ensurePriorityCatalogue(db) {
+  const seeds = [
+    { name: 'Lonart Tablets 20mg/120mg', brand: 'Bliss GVS', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antimalarial — verify NAFDAC on pack' },
+    { name: 'Lonart DS', brand: 'Bliss GVS', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antimalarial — verify NAFDAC on pack' },
+    { name: 'Coartem', brand: 'Novartis', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antimalarial — verify NAFDAC on pack' },
+    { name: 'Nixoderm Ointment', brand: 'Nixoderm', category: 'Health & medicines', barcode: '', nafdac: '04-3294', note: 'Skin ointment — confirm NAFDAC number on pack' },
+    { name: 'Minoxidil Topical Solution 2%', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Hair regrowth — many counterfeits; check pack and seller' },
+    { name: 'Minoxidil Topical Solution 5%', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Hair regrowth — many counterfeits; check pack and seller' },
+    { name: 'Amoxicillin Capsules', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC and expiry' },
+    { name: 'Paracetamol Tablets', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Common analgesic — check NAFDAC and packaging' },
+    { name: 'ORS Sachet', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Oral rehydration — check NAFDAC' },
+    { name: 'Pure Water Sachet', brand: 'Various', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Confirm NAFDAC number printed on sachet' },
+    { name: 'Peak Milk', brand: 'FrieslandCampina', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Packaged dairy — match brand packaging' },
+    { name: 'Indomie Instant Noodles', brand: 'Indofood', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Popular noodles — match pack design' },
+    { name: 'Coca-Cola', brand: 'Coca-Cola', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Beverage — public catalogue may also match barcode' },
+    { name: 'Dettol Antiseptic', brand: 'Reckitt', category: 'Personal care', barcode: '', nafdac: '', note: 'Antiseptic liquid — check seal and NAFDAC if present' },
+    { name: 'Robb', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Balm — verify pack details' },
+  ];
+
+  try {
+    for (const s of seeds) {
+      const id = 'seed_' + normalize(s.name).replace(/\s+/g, '_').slice(0, 40);
+      const existing = await db.prepare(
+        'SELECT id FROM products WHERE id = ? OR (lower(name) = lower(?) AND confidence = ?) LIMIT 1'
+      ).bind(id, s.name, 'priority_seed').first();
+      if (existing) continue;
+
+      await upsertProduct(
+        db,
+        {
+          id,
+          name: s.name,
+          brand: s.brand,
+          manufacturer: s.brand,
+          category: s.category,
+          description: s.note,
+          image_url: '',
+          country_of_origin: 'NG',
+          confidence: 'priority_seed'
+        },
+        s.barcode
+          ? [{ type: 'barcode', value: s.barcode, source: 'priority_seed' }]
+          : (s.nafdac
+            ? [{ type: 'nafdac', value: s.nafdac, source: 'priority_seed' }]
+            : []),
+        {
+          key: 'priority_seed',
+          name: 'TrueMark priority catalogue (Nigeria focus)',
+          url: '',
+          type: 'curated'
+        }
+      );
+    }
+  } catch (e) {
+    console.warn('TrueMark seed catalogue:', e && e.message);
+  }
+}
+
 
 function makeResult(status, title, message, sources = [], extra = {}) {
   const classification = mapStatusToClassification(status);
@@ -1226,6 +1287,7 @@ async function searchProductsRoute(url, env) {
   }
 
   const db = requireDatabase(env);
+  try { await ensurePriorityCatalogue(db); } catch (_) {}
   const products = await searchProducts(db, query, limit);
   const resolved = [];
   for (const p of products) {
@@ -2597,7 +2659,7 @@ async function myBusinessRoute(request, env) {
   const sub = await getActiveSubscription(db, business.id);
   const plan = await getPlan(db, business.plan_code || 'starter');
   const { results: products } = await db.prepare(
-    'SELECT * FROM business_products WHERE business_id = ? AND status != 'removed' ORDER BY updated_at DESC LIMIT 100'
+    "SELECT * FROM business_products WHERE business_id = ? AND status != 'removed' ORDER BY updated_at DESC LIMIT 100"
   ).bind(business.id).all();
 
   return jsonResponse({
@@ -2768,6 +2830,106 @@ async function addBusinessProductRoute(request, env) {
 
 
 /** Soft-remove manufacturer product from business list and consumer catalogue. */
+
+async function bulkBusinessProductsRoute(request, env) {
+  const user = await requireUser(request, env);
+  const db = requireDatabase(env);
+  await ensureBusinessTables(db);
+  const business = await getBusinessForUser(db, user.id);
+  if (!business) {
+    return jsonResponse({ success: false, error: 'Register a business first.' }, 400);
+  }
+  if (String(business.status) !== 'approved') {
+    return jsonResponse({ success: false, error: 'Business must be approved before bulk upload.' }, 403);
+  }
+
+  const body = await readJson(request, 2_000_000);
+  const items = Array.isArray(body.products) ? body.products : [];
+  if (!items.length) {
+    return jsonResponse({ success: false, error: 'products array required (max 50).' }, 400);
+  }
+  const slice = items.slice(0, 50);
+
+  const plan = await getPlan(db, business.plan_code || 'starter');
+  const maxP = Number(plan?.max_products || 5);
+  const countRow = await db.prepare(
+    "SELECT COUNT(*) AS c FROM business_products WHERE business_id = ? AND status = 'active'"
+  ).bind(business.id).first();
+  let current = Number(countRow?.c || 0);
+
+  let added = 0;
+  let skipped = 0;
+
+  for (const item of slice) {
+    if (current >= maxP) {
+      skipped += 1;
+      continue;
+    }
+    const name = clean(item.name || item.product_name, 200);
+    if (!name) {
+      skipped += 1;
+      continue;
+    }
+    try {
+      const id = crypto.randomUUID();
+      const now = isoNow();
+      await db.prepare(`
+        INSERT INTO business_products (
+          id, business_id, name, brand, barcode, gtin, category, description,
+          image_url, nafdac_number, status, record_type, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, 'active', 'manufacturer_registered', ?, ?)
+      `).bind(
+        id,
+        business.id,
+        name,
+        clean(item.brand, 160),
+        clean(item.barcode, 80),
+        clean(item.gtin, 80),
+        clean(item.category, 120),
+        clean(item.description, 2000),
+        clean(item.nafdac_number || item.nafdac, 80),
+        now,
+        now
+      ).run();
+
+      const identifiers = [];
+      const barcode = clean(item.barcode, 80);
+      const nafdac = clean(item.nafdac_number || item.nafdac, 80);
+      if (barcode) identifiers.push({ type: 'barcode', value: barcode, source: 'manufacturer' });
+      if (nafdac) identifiers.push({ type: 'nafdac', value: nafdac, source: 'manufacturer' });
+
+      await upsertProduct(
+        db,
+        {
+          id,
+          name,
+          brand: clean(item.brand, 160),
+          manufacturer: clean(business.legal_name || '', 200),
+          category: clean(item.category, 120),
+          description: clean(item.description, 2000),
+          image_url: '',
+          country_of_origin: 'NG',
+          confidence: 'manufacturer_registered'
+        },
+        identifiers,
+        { key: 'manufacturer', name: 'Manufacturer registered', url: '', type: 'manufacturer_registered' }
+      );
+      added += 1;
+      current += 1;
+    } catch (_) {
+      skipped += 1;
+    }
+  }
+
+  return jsonResponse({
+    success: true,
+    added,
+    skipped,
+    message: `Bulk upload complete: ${added} added, ${skipped} skipped.`
+  });
+}
+
+
 async function removeBusinessProductRoute(request, env) {
   const user = await requireUser(request, env);
   const db = requireDatabase(env);
@@ -3721,7 +3883,7 @@ async function handleRequest(request, env) {
       version: VERSION,
       database,
       ai: env.AI ? 'configured' : 'not_configured',
-      features: ['product_remove', 'business_portal', 'manufacturer_images'],
+      features: ['product_remove', 'business_portal', 'manufacturer_images', 'priority_catalogue', 'auth_code_verify', 'bulk_upload'],
       routes_hint: {
         business_remove: 'POST /business/products/remove',
         admin_remove: 'POST /admin/products/remove'
@@ -3888,6 +4050,13 @@ if (path.startsWith('/products/barcode/') && method === 'GET') {
     catch (e) {
       if (errorMessage(e) === 'AUTH_REQUIRED') return jsonResponse({ success: false, error: 'Sign in required' }, 401);
       throw e;
+    }
+  }
+  if (path === '/business/products/bulk' && method === 'POST') {
+    try { return await bulkBusinessProductsRoute(request, env); }
+    catch (e) {
+      if (String(errorMessage(e)).includes('AUTH')) return jsonResponse({ success: false, error: 'Sign in required' }, 401);
+      return jsonResponse({ success: false, error: errorMessage(e) }, 400);
     }
   }
   if (path === '/business/products' && method === 'POST') {
