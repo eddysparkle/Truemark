@@ -433,6 +433,13 @@
         <div id="prodImagePreview" class="msg"></div>
         <div class="btn-row">
           <button type="button" class="btn btn-primary" id="btnAddProduct">Save product</button>
+        <div class="bulk-box" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+          <h3 style="margin:0 0 6px;font-size:0.95rem">Bulk upload (CSV)</h3>
+          <p class="hint">One product per line: name,brand,barcode,nafdac,category — max 50 rows. Approved businesses only.</p>
+          <textarea id="bulkCsv" rows="4" placeholder="Lonart Tablets,Bliss GVS,,04-xxxx,Health & medicines" style="width:100%;border-radius:12px;border:1px solid var(--border);padding:10px;font:inherit"></textarea>
+          <button type="button" class="btn btn-secondary" id="btnBulkUpload" style="margin-top:8px">Upload CSV lines</button>
+          <p class="msg" id="bulkMsg"></p>
+        </div>
         </div>
         <div class="product-list" id="productList"></div>
       </div>
@@ -935,6 +942,39 @@
       };
       reader.readAsDataURL(file);
     });
+  }
+
+  if ($("btnBulkUpload")) {
+    $("btnBulkUpload").onclick = async () => {
+      const raw = ($("bulkCsv") && $("bulkCsv").value) || "";
+      const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const products = lines.map((line) => {
+        const p = line.split(",").map((x) => x.trim());
+        return {
+          name: p[0] || "",
+          brand: p[1] || "",
+          barcode: p[2] || "",
+          nafdac_number: p[3] || "",
+          category: p[4] || ""
+        };
+      }).filter((x) => x.name);
+      if (!products.length) {
+        if ($("bulkMsg")) $("bulkMsg").textContent = "Paste CSV lines first.";
+        return;
+      }
+      try {
+        if ($("bulkMsg")) $("bulkMsg").textContent = "Uploading…";
+        const data = await api("/business/products/bulk", {
+          method: "POST",
+          body: JSON.stringify({ products })
+        });
+        if ($("bulkMsg")) $("bulkMsg").textContent = data.message || ("Added " + (data.added || 0));
+        if ($("bulkCsv")) $("bulkCsv").value = "";
+        await refreshBiz();
+      } catch (e) {
+        if ($("bulkMsg")) $("bulkMsg").textContent = e.message || "Bulk upload failed";
+      }
+    };
   }
 
   $("btnAddProduct").onclick = async () => {
