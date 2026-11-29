@@ -2769,3 +2769,40 @@ button.profile-icon:active {
 .auth-code-manual {
   margin-top: 12px;
 }
+
+.evidence-panel {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: #f7fbf9;
+  border: 1px solid #d7ebe2;
+}
+.evidence-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.evidence-tier {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 0;
+  border-bottom: 1px solid #e5f0ea;
+}
+.evidence-tier:last-child { border-bottom: none; }
+.evidence-tier strong { display: block; font-size: 0.84rem; }
+.evidence-tier small { color: #5f7268; font-size: 0.75rem; line-height: 1.35; }
+.evidence-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+  background: #c5d4cc;
+}
+.evidence-tier.on .evidence-dot {
+  background: #0b6e4f;
+  box-shadow: 0 0 0 3px rgba(11,110,79,0.15);
+}
+.evidence-tier.off { opacity: 0.72; }
+.share-result-btn { margin-top: 10px; }
