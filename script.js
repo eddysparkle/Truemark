@@ -281,6 +281,24 @@ function saveScan(identifier, name, method) {
     setLocalHistory(history);
     displayHistory();
 
+document.addEventListener("click", function (ev) {
+  const btn = ev.target && ev.target.closest ? ev.target.closest(".share-result-btn") : null;
+  if (!btn) return;
+  ev.preventDefault();
+  const box = document.getElementById("scanResult") || document.getElementById("authCodeResult");
+  const titleEl = box ? box.querySelector("h3, .auth-card-title, strong") : null;
+  const title = titleEl ? titleEl.textContent : "TrueMark product check";
+  const lines = [];
+  if (box) {
+    box.querySelectorAll(".product-details p, .auth-code-result p, .auth-card-lead").forEach(function (p) {
+      const t = (p.textContent || "").trim();
+      if (t) lines.push(t);
+    });
+  }
+  shareTrueMarkResult(title, lines.slice(0, 8));
+});
+
+
 const authCodeForm = document.getElementById("authCodeForm");
 const authCodeInput = document.getElementById("authCodeInput");
 const authCodeBtn = document.getElementById("authCodeBtn");
@@ -1336,6 +1354,12 @@ function displayProduct(product, barcode, sources = [], options = {}) {
     '<div class="product-details">' +
     fieldsHtml +
     "</div>" +
+    evidenceTierHtml({
+      catalogue: true,
+      manufacturer: isManufacturer,
+      authCode: !!(options && options.authCodeMatched),
+      regulatory: !!(options && options.regulatoryConfirmed)
+    }) +
     '<div class="auth-card">' +
       '<p class="auth-card-title">Authenticity not confirmed</p>' +
       '<p class="auth-card-lead">' +
@@ -1343,13 +1367,15 @@ function displayProduct(product, barcode, sources = [], options = {}) {
         ? 'This record was registered by a TrueMark Business manufacturer. Catalogue information only — not NAFDAC verification and not proof the physical item is genuine.'
         : 'This database record helps identify a product type. It does not authenticate the physical item in your hand.') +
       '</p>' +
-      '<p class="auth-next-label">Next checks</p>' +
+      '<p class="auth-next-label">Complete check</p>' +
       '<ul class="auth-steps compact-steps">' +
         "<li>Match name, brand and strength on the pack</li>" +
         "<li>Verify any NAFDAC number on NAPAMS / Greenbook</li>" +
         "<li>Use MAS scratch SMS if the pack has one</li>" +
+        "<li>If the pack has a TrueMark manufacturer code, verify it above</li>" +
         "<li>Buy only from sellers you trust</li>" +
       "</ul>" +
+      shareButtonHtml("shareProductResult") +
       '<div class="auth-actions">' +
         '<a class="scan-again-button" href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">Open NAPAMS</a>' +
         '<a class="scan-again-button" href="https://greenbook.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">Open Greenbook</a>' +
