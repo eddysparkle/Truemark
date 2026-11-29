@@ -2710,3 +2710,62 @@ button.profile-icon:active {
     height: 28px !important;
   }
 }
+
+
+/* Manufacturer authentication code (consumer) */
+.auth-code-section {
+  margin: 8px 0 28px;
+  padding: 16px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid var(--border, #d7ebe2);
+  box-shadow: 0 8px 20px rgba(11, 110, 79, 0.06);
+}
+.auth-code-section h2 {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+}
+.auth-code-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.auth-code-form input {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #cfe8dc;
+  font: inherit;
+  background: #fafcfb;
+}
+.auth-code-result {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f3faf6;
+  border: 1px solid #d5ebe0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.auth-code-result.is-ok {
+  border-left: 3px solid #0b6e4f;
+}
+.auth-code-result.is-warn {
+  border-left: 3px solid #c47a00;
+  background: #fff8eb;
+  border-color: #f0d9a8;
+}
+.auth-code-result.is-bad {
+  border-left: 3px solid #b42318;
+  background: #fef3f2;
+  border-color: #f5c6c2;
+}
+.auth-code-result strong {
+  display: block;
+  margin-bottom: 4px;
+}
+.auth-code-manual {
+  margin-top: 12px;
+}
