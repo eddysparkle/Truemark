@@ -2806,3 +2806,36 @@ button.profile-icon:active {
 }
 .evidence-tier.off { opacity: 0.72; }
 .share-result-btn { margin-top: 10px; }
+
+.share-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.history-filter.active {
+  background: #0b6e4f;
+  color: #fff;
+  border-color: #0b6e4f;
+}
+.watchlist-section {
+  margin: 8px 0 28px;
+}
+.watch-item {
+  text-align: left;
+  width: 100%;
+  border: 1px solid #d7ebe2;
+  background: #fff;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+.watch-item strong { display: block; color: #102820; }
+.watch-item span { font-size: 0.8rem; color: #5f7268; }
