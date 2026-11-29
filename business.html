@@ -247,6 +247,55 @@
     .plan .price { font-size: 1.2rem; font-weight: 800; margin: 6px 0; }
     .plan .muted { color: var(--muted); font-size: 0.78rem; line-height: 1.4; }
     .product-list { margin-top: 12px; }
+    .bulk-format {
+      background: #f3faf6;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin: 10px 0 14px;
+    }
+    .bulk-format-title {
+      margin: 0 0 6px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #5f7268;
+    }
+    .bulk-format-code {
+      display: block;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      padding: 8px 10px;
+      background: #fff;
+      border-radius: 8px;
+      border: 1px solid #d7ebe2;
+      overflow-x: auto;
+      white-space: pre;
+      margin: 4px 0;
+    }
+    #bulkCsv {
+      width: 100%;
+      min-height: 120px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 12px;
+      font: inherit;
+      font-size: 0.9rem;
+      line-height: 1.45;
+      box-sizing: border-box;
+      background: #fafcfb;
+      resize: vertical;
+    }
+    #bulkMsg:empty { display: none; }
+    #bulkMsg {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #f3faf6;
+      border: 1px solid #d5ebe0;
+    }
+
     .product-item { padding: 12px 0; border-bottom: 1px solid #e8f0ec; }
     .product-item:last-child { border-bottom: none; }
     .product-item strong { display: block; font-size: 0.92rem; }
@@ -417,47 +466,64 @@
       <p class="msg">Activation only after Paystack confirms payment (webhook or server verify).</p>
     </div>
 
+    
     <div class="grid grid-2" style="margin-top:14px;">
       <div class="card">
-        <h2>Product catalogue</h2>
-        <p class="hint">Manufacturer-registered entries are labelled as such — not regulator-verified. To fix a missing photo, save the <strong>same product name</strong> again with a new image.</p>
-        <label>Name * <input id="prodName" /></label>
-        <label>Brand <input id="prodBrand" /></label>
-        <label>Barcode / GTIN <input id="prodBarcode" /></label>
-        <label>NAFDAC (if any) <input id="prodNafdac" /></label>
-        <label>Category <input id="prodCategory" placeholder="e.g. Cosmetics" /></label>
+        <h2>Add one product</h2>
+        <p class="hint">Listed as manufacturer-registered — not NAFDAC verification. Re-save the same name with a new photo to update images.</p>
+        <label>Name * <input id="prodName" placeholder="e.g. Lonart Tablets" /></label>
+        <label>Brand <input id="prodBrand" placeholder="e.g. Bliss GVS" /></label>
+        <label>Barcode / GTIN <input id="prodBarcode" placeholder="Optional" /></label>
+        <label>NAFDAC (if any) <input id="prodNafdac" placeholder="Optional" /></label>
+        <label>Category <input id="prodCategory" placeholder="e.g. Health &amp; medicines" /></label>
         <label>Product image
           <input id="prodImage" type="file" accept="image/*" />
         </label>
-        <p class="hint">Optional. Clear pack photo — TrueMark compresses it automatically before save.</p>
+        <p class="hint">Optional pack photo — compressed before save.</p>
         <div id="prodImagePreview" class="msg"></div>
         <div class="btn-row">
           <button type="button" class="btn btn-primary" id="btnAddProduct">Save product</button>
-        <div class="bulk-box" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
-          <h3 style="margin:0 0 6px;font-size:0.95rem">Bulk upload (CSV)</h3>
-          <p class="hint">One product per line: name,brand,barcode,nafdac,category — max 50 rows. Approved businesses only.</p>
-          <textarea id="bulkCsv" rows="4" placeholder="Lonart Tablets,Bliss GVS,,04-xxxx,Health & medicines" style="width:100%;border-radius:12px;border:1px solid var(--border);padding:10px;font:inherit"></textarea>
-          <button type="button" class="btn btn-secondary" id="btnBulkUpload" style="margin-top:8px">Upload CSV lines</button>
-          <p class="msg" id="bulkMsg"></p>
         </div>
-        </div>
-        <div class="product-list" id="productList"></div>
       </div>
 
-      <div class="card">
-        <h2>Authentication codes</h2>
-        <p class="hint">Premium capacity. Codes shown once; TrueMark stores hashes only.</p>
-        <label>How many
-          <input id="codeCount" type="number" min="1" max="50" value="5" />
-        </label>
-        <div class="btn-row">
-          <button type="button" class="btn btn-primary" id="btnCodes">Generate codes</button>
+      <div class="card" id="bulkCard">
+        <h2>Bulk upload</h2>
+        <p class="hint"><strong>Approved businesses only.</strong> Max 50 products per upload. Within your plan limit.</p>
+        <div class="bulk-format">
+          <p class="bulk-format-title">Line format</p>
+          <code class="bulk-format-code">name,brand,barcode,nafdac,category</code>
+          <p class="hint" style="margin-top:8px;margin-bottom:0">Empty fields still need commas:</p>
+          <code class="bulk-format-code">Lonart Tablets,Bliss GVS,,04-1234,Health &amp; medicines</code>
         </div>
-        <pre class="code-out" id="codeOut">No codes generated yet.</pre>
+        <label for="bulkCsv">Paste product lines here</label>
+        <textarea id="bulkCsv" rows="6" placeholder="Product A,Brand A,1234567890123,,Category&#10;Product B,Brand B,,04-5678,Cosmetics"></textarea>
+        <div class="btn-row" style="margin-top:12px">
+          <button type="button" class="btn btn-primary" id="btnBulkUpload">Upload products</button>
+          <button type="button" class="btn btn-secondary" id="btnBulkClear">Clear</button>
+        </div>
+        <p class="msg" id="bulkMsg"></p>
       </div>
     </div>
 
-    <div class="footer-actions" id="footerActions">
+    <div class="card" style="margin-top:14px">
+      <h2>Your products</h2>
+      <p class="hint">These appear in consumer search after a successful save.</p>
+      <div class="product-list" id="productList"></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>Authentication codes</h2>
+      <p class="hint">Premium capacity. Codes shown once; TrueMark stores hashes only.</p>
+      <label>How many
+        <input id="codeCount" type="number" min="1" max="50" value="5" />
+      </label>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btnCodes">Generate codes</button>
+      </div>
+      <pre class="code-out" id="codeOut">No codes generated yet.</pre>
+    </div>
+
+<div class="footer-actions" id="footerActions">
       <button type="button" class="btn btn-secondary" id="btnLogoutFooter" hidden>Sign out</button>
     </div>
     <p class="footer-note">
@@ -625,7 +691,7 @@
             '<p class="msg">No company yet. Submit a registration below.</p>';
         }
         if ($("productList")) {
-          $("productList").innerHTML = '<p class="msg">No products yet.</p>';
+          $("productList").innerHTML = '<p class="msg">No products yet. Add one product or use bulk upload.</p>';
         }
         // Only show the form when there is no application yet
         if (registerCard) registerCard.hidden = false;
@@ -680,7 +746,7 @@
               esc(prod.id) + '" data-name="' + esc(prod.name) +
               '" style="margin-top:8px;font-size:0.8rem;">Remove from catalogue</button></div>'
             ).join("")
-          : '<p class="msg">No products yet. Add your first product above.</p>';
+          : '<p class="msg">No products yet. Use “Add one product” or Bulk upload.</p>';
         $("productList").querySelectorAll(".btn-remove-product").forEach((btn) => {
           btn.onclick = async () => {
             const id = btn.getAttribute("data-id");
@@ -944,35 +1010,65 @@
     });
   }
 
+  if ($("btnBulkClear")) {
+    $("btnBulkClear").onclick = () => {
+      if ($("bulkCsv")) $("bulkCsv").value = "";
+      if ($("bulkMsg")) $("bulkMsg").textContent = "";
+    };
+  }
+
   if ($("btnBulkUpload")) {
     $("btnBulkUpload").onclick = async () => {
       const raw = ($("bulkCsv") && $("bulkCsv").value) || "";
       const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      const products = lines.map((line) => {
+      if (!lines.length) {
+        if ($("bulkMsg")) {
+          $("bulkMsg").textContent =
+            "Box is empty. Paste real product lines, for example:\nLonart Tablets,Bliss GVS,,04-1234,Health & medicines";
+        }
+        return;
+      }
+      const products = [];
+      for (const line of lines) {
+        if (/^name\s*,\s*brand/i.test(line)) continue; // skip header row
         const p = line.split(",").map((x) => x.trim());
-        return {
-          name: p[0] || "",
+        const name = p[0] || "";
+        if (!name) continue;
+        products.push({
+          name: name,
           brand: p[1] || "",
           barcode: p[2] || "",
           nafdac_number: p[3] || "",
           category: p[4] || ""
-        };
-      }).filter((x) => x.name);
+        });
+      }
       if (!products.length) {
-        if ($("bulkMsg")) $("bulkMsg").textContent = "Paste CSV lines first.";
+        if ($("bulkMsg")) {
+          $("bulkMsg").textContent =
+            "No valid product rows found. Use: name,brand,barcode,nafdac,category";
+        }
         return;
       }
       try {
-        if ($("bulkMsg")) $("bulkMsg").textContent = "Uploading…";
+        if ($("bulkMsg")) $("bulkMsg").textContent = "Uploading " + products.length + " product(s)…";
+        $("btnBulkUpload").disabled = true;
         const data = await api("/business/products/bulk", {
           method: "POST",
-          body: JSON.stringify({ products })
+          body: JSON.stringify({ products: products })
         });
-        if ($("bulkMsg")) $("bulkMsg").textContent = data.message || ("Added " + (data.added || 0));
-        if ($("bulkCsv")) $("bulkCsv").value = "";
+        const msg =
+          data.message ||
+          ("Added " + (data.added || 0) + ", skipped " + (data.skipped || 0));
+        if ($("bulkMsg")) $("bulkMsg").textContent = msg;
+        if (data.added > 0 && $("bulkCsv")) $("bulkCsv").value = "";
         await refreshBiz();
       } catch (e) {
-        if ($("bulkMsg")) $("bulkMsg").textContent = e.message || "Bulk upload failed";
+        if ($("bulkMsg")) {
+          $("bulkMsg").textContent =
+            e.message || "Bulk upload failed. Business must be approved and within plan limits.";
+        }
+      } finally {
+        if ($("btnBulkUpload")) $("btnBulkUpload").disabled = false;
       }
     };
   }
