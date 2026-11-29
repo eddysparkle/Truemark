@@ -366,7 +366,7 @@
     </div>
 
     <div class="grid grid-2" style="margin-top:14px;">
-      <div class="card" id="registerCard">
+      <div class="card" id="registerCard" hidden>
         <h2>Company registration</h2>
         <p class="hint">Applications stay pending until a TrueMark admin approves them.</p>
         <label>Legal name * <input id="legalName" /></label>
@@ -460,7 +460,7 @@
   </div>
 
   <script>
-  /* TrueMark Business UI v1.2.1 — includes refreshBiz */
+  /* TrueMark Business UI v1.2.2 — includes refreshBiz */
   const API = "https://truemark-ai.edialeeghonghon.workers.dev";
   const TOKEN_KEY = "truemark_auth_token";
   const USER_KEY = "truemark_auth_user";
@@ -544,6 +544,8 @@
     if (authCard) authCard.hidden = true;
     if (sessionBanner) sessionBanner.hidden = false;
     if (logoutBtn) logoutBtn.hidden = false;
+    // Hide registration until /business/me says whether a company exists
+    if ($("registerCard")) $("registerCard").hidden = true;
     if ($("sessionLabel")) {
       $("sessionLabel").textContent =
         (user && user.email)
@@ -559,6 +561,7 @@
     if (authCard) authCard.hidden = false;
     if (sessionBanner) sessionBanner.hidden = true;
     if (logoutBtn) logoutBtn.hidden = true;
+    if ($("registerCard")) $("registerCard").hidden = true;
     setAuthMode("login");
   }
 
@@ -598,6 +601,8 @@
       const products = data.products || [];
       const subLive = !!data.subscription_live;
 
+      const registerCard = $("registerCard");
+
       if (!biz) {
         let email = "signed in";
         try {
@@ -610,12 +615,28 @@
         if ($("statLimit")) $("statLimit").textContent = plan ? String(plan.max_products) : "5";
         if ($("dashDetail")) {
           $("dashDetail").innerHTML =
-            '<p class="msg">No company yet. Submit a registration on the left.</p>';
+            '<p class="msg">No company yet. Submit a registration below.</p>';
         }
         if ($("productList")) {
           $("productList").innerHTML = '<p class="msg">No products yet.</p>';
         }
+        // Only show the form when there is no application yet
+        if (registerCard) registerCard.hidden = false;
         return data;
+      }
+
+      // Application exists — hide the blank registration form
+      // (rejected can re-apply; show form only then)
+      const st = String(biz.status || "").toLowerCase();
+      if (registerCard) {
+        registerCard.hidden = st !== "rejected";
+      }
+      if (registerCard && st === "rejected") {
+        const hint = registerCard.querySelector(".hint");
+        if (hint) {
+          hint.textContent =
+            "Previous application was rejected. Update details and submit again.";
+        }
       }
 
       setHero(biz.email || "signed in", biz.legal_name || "Company", biz.plan_code || "starter");
