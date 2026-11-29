@@ -1,8 +1,9 @@
+
 /* TrueMark Auth UI — load after script.js or before, uses shared DOM */
 (function () {
   const AUTH_BASE = "https://truemark-ai.edialeeghonghon.workers.dev";
-  const TOKEN_KEY = "truemarkAuthToken";
-  const USER_KEY = "truemarkAuthUser";
+  const TOKEN_KEY = "truemark_auth_token";
+  const USER_KEY = "truemark_auth_user";
 
   function $(id) {
     return document.getElementById(id);
@@ -10,7 +11,11 @@
 
   function getToken() {
     try {
-      return localStorage.getItem(TOKEN_KEY) || "";
+      return (
+        localStorage.getItem(TOKEN_KEY) ||
+        localStorage.getItem("truemarkAuthToken") ||
+        ""
+      );
     } catch {
       return "";
     }
@@ -18,7 +23,11 @@
 
   function getStoredUser() {
     try {
-      return JSON.parse(localStorage.getItem(USER_KEY) || "null");
+      const raw =
+        localStorage.getItem(USER_KEY) ||
+        localStorage.getItem("truemarkAuthUser") ||
+        "null";
+      return JSON.parse(raw);
     } catch {
       return null;
     }
@@ -235,30 +244,51 @@
         if ($("authError")) $("authError").textContent = "";
       });
     }
-    if (profile) {
-      profile.style.cursor = "pointer";
-      profile.addEventListener("click", showAccountPanel);
+    function bindProfileTap(el) {
+      if (!el || el.dataset.authBound === "1") return;
+      el.dataset.authBound = "1";
+      el.style.cursor = "pointer";
+      el.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        showAccountPanel();
+      });
     }
+
+    bindProfileTap(profile);
+    bindProfileTap(document.getElementById("profileIcon"));
+    bindProfileTap(document.getElementById("drawerSignIn"));
+
+    // Event delegation fallback (works even if icon is replaced)
+    document.addEventListener("click", function (e) {
+      const t = e.target && e.target.closest
+        ? e.target.closest("#profileIcon, .profile-icon, #drawerSignIn")
+        : null;
+      if (!t) return;
+      e.preventDefault();
+      showAccountPanel();
+    });
 
     updateProfileUI(getStoredUser());
     refreshMe();
   });
 })();
 
-
-  window.trueMarkRefreshDrawer = window.trueMarkRefreshDrawer;
-})();
-
-
 /* Keep side drawer account / admin section in sync */
 (function () {
   const origSet = localStorage.setItem.bind(localStorage);
   localStorage.setItem = function (k, v) {
     origSet(k, v);
-    if (k === "truemark_auth_token" || k === "truemark_auth_user") {
+    if (
+      k === "truemark_auth_token" ||
+      k === "truemark_auth_user" ||
+      k === "truemarkAuthToken" ||
+      k === "truemarkAuthUser"
+    ) {
       if (typeof window.trueMarkRefreshDrawer === "function") {
         setTimeout(window.trueMarkRefreshDrawer, 50);
       }
     }
   };
 })();
+
