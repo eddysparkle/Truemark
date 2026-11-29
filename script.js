@@ -6,6 +6,134 @@ IMPORTANT:
 Product recognition is NOT authenticity verification.
 ========================================================= */
 
+
+/* =========================
+MANUFACTURER AUTH CODE CHECK
+========================= */
+
+async function verifyAuthCodeConsumer(rawCode, resultEl) {
+  const code = String(rawCode || "").trim();
+  const target =
+    resultEl ||
+    document.getElementById("authCodeResult") ||
+    document.getElementById("scanResult");
+
+  if (!code) {
+    if (typeof showToast === "function") showToast("Enter an authentication code");
+    return;
+  }
+
+  if (target) {
+    target.hidden = false;
+    target.className = "auth-code-result";
+    if (target.id === "scanResult") {
+      target.className = "scan-result";
+      target.innerHTML = "<p>Checking authentication code…</p>";
+    } else {
+      target.textContent = "Checking authentication code…";
+    }
+  }
+  if (scannerStatus) scannerStatus.textContent = "Checking manufacturer authentication code…";
+
+  try {
+    const base =
+      (typeof API_URL === "string" && API_URL.replace(/\/recognize\/?$/, "")) ||
+      "https://truemark-ai.edialeeghonghon.workers.dev";
+    const response = await fetch(base + "/verify/auth-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: code })
+    });
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error("Invalid response from TrueMark server.");
+    }
+
+    const status = String(data.status || data.classification || "").toLowerCase();
+    const title = data.title || "Authentication code check";
+    const message =
+      data.message ||
+      data.error ||
+      "No additional detail returned.";
+    const authenticated = !!(data.authenticated || (data.extra && data.extra.authenticated));
+    const scanCount =
+      data.scan_count != null
+        ? data.scan_count
+        : data.extra && data.extra.scan_count != null
+        ? data.extra.scan_count
+        : null;
+    const disclaimer =
+      data.disclaimer ||
+      (data.extra && data.extra.disclaimer) ||
+      "This checks a manufacturer-issued code only. It is not a NAFDAC registration check and does not prove the physical item is genuine by itself.";
+
+    let tone = "is-warn";
+    if (status === "authenticated" || authenticated) tone = "is-ok";
+    if (status === "high_risk" || status === "revoked") tone = "is-bad";
+    if (status === "unverified" || status === "not_found") tone = "is-warn";
+
+    const html =
+      "<strong>" +
+      (typeof escapeHTML === "function" ? escapeHTML(title) : title) +
+      "</strong>" +
+      "<p>" +
+      (typeof escapeHTML === "function" ? escapeHTML(message) : message) +
+      "</p>" +
+      (scanCount != null
+        ? "<p><small>Scan count recorded: " +
+          String(scanCount) +
+          "</small></p>"
+        : "") +
+      "<p class=\"buy-note\">" +
+      (typeof escapeHTML === "function" ? escapeHTML(disclaimer) : disclaimer) +
+      "</p>";
+
+    if (target) {
+      target.hidden = false;
+      if (target.id === "scanResult") {
+        target.className = "scan-result";
+        target.innerHTML =
+          '<div class="auth-code-result ' +
+          tone +
+          '">' +
+          html +
+          "</div>" +
+          '<button id="scanAgain" class="scan-again-button" type="button">Scan another product</button>';
+        if (typeof addScanAgainButton === "function") addScanAgainButton();
+      } else {
+        target.className = "auth-code-result " + tone;
+        target.innerHTML = html;
+      }
+    }
+
+    if (typeof saveScan === "function") {
+      saveScan(
+        code,
+        title,
+        "Auth code · " + (status || "check")
+      );
+    }
+    if (scannerStatus) {
+      scannerStatus.textContent = title;
+    }
+  } catch (error) {
+    const msg = error && error.message ? error.message : "Could not verify code.";
+    if (target) {
+      target.hidden = false;
+      target.className =
+        target.id === "scanResult" ? "scan-result" : "auth-code-result is-bad";
+      target.innerHTML =
+        "<strong>Verification unavailable</strong><p>" +
+        (typeof escapeHTML === "function" ? escapeHTML(msg) : msg) +
+        "</p>";
+    }
+    if (scannerStatus) scannerStatus.textContent = msg;
+  }
+}
+
+
 document.addEventListener("DOMContentLoaded", () => {
 
 const $ = id => document.getElementById(id);
@@ -152,6 +280,41 @@ function saveScan(identifier, name, method) {
     });
     setLocalHistory(history);
     displayHistory();
+
+const authCodeForm = document.getElementById("authCodeForm");
+const authCodeInput = document.getElementById("authCodeInput");
+const authCodeBtn = document.getElementById("authCodeBtn");
+const scannerAuthCodeBtn = document.getElementById("scannerAuthCodeBtn");
+const scannerAuthCodeInput = document.getElementById("scannerAuthCodeInput");
+
+if (authCodeForm) {
+  authCodeForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    verifyAuthCodeConsumer(
+      authCodeInput ? authCodeInput.value : "",
+      document.getElementById("authCodeResult")
+    );
+  });
+}
+if (authCodeBtn && !authCodeForm) {
+  authCodeBtn.addEventListener("click", function () {
+    verifyAuthCodeConsumer(
+      authCodeInput ? authCodeInput.value : "",
+      document.getElementById("authCodeResult")
+    );
+  });
+}
+if (scannerAuthCodeBtn) {
+  scannerAuthCodeBtn.addEventListener("click", function () {
+    openScanner && openScanner();
+    verifyAuthCodeConsumer(
+      scannerAuthCodeInput ? scannerAuthCodeInput.value : "",
+      document.getElementById("scanResult")
+    );
+  });
+}
+
+
 
 const reportNavBtn = $("reportNavBtn");
 if (reportNavBtn) {
