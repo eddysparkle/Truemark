@@ -392,13 +392,16 @@
         regulatory: false
       }) +
       '<div class="auth-card">' +
-      '<p class="auth-card-title">Authenticity not confirmed</p>' +
-      '<p class="auth-card-lead">A database record helps identify a product type. It does not prove the physical item in your hand is genuine.</p>' +
-      '<p class="auth-next-label">What to do next</p>' +
+      '<p class="auth-card-title">Finish verification on official channels</p>' +
+      '<p class="auth-card-lead">Compare the pack with this record, then use the official links below.</p>' +
+      '<p class="verify-cta">Click here to verify on official portals <span class="verify-arrow">↓</span></p>' +
+      '<div class="auth-actions official-verify-actions">' +
+      '<a class="scan-again-button" href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">Open NAPAMS →</a>' +
+      '<a class="scan-again-button" href="https://greenbook.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">Open Greenbook →</a>' +
+      "</div>" +
       '<ul class="auth-steps compact-steps">' +
       "<li>Match name, brand and strength on the pack</li>" +
-      "<li>Verify any NAFDAC number on official portals</li>" +
-      "<li>Use MAS SMS if the pack has a scratch code</li>" +
+      "<li>If the pack has a MAS scratch code, use the official SMS on the pack</li>" +
       "<li>Buy only from sellers you trust</li>" +
       "</ul>" +
       resultActionsHtml() +
@@ -901,6 +904,78 @@
         removeFromWatchlist(remBtn.getAttribute("data-watch-remove"));
       }
     });
+
+    
+    /* Report suspicious product */
+    function openReportModal(prefill) {
+      prefill = prefill || {};
+      const modal = $("reportModal");
+      if (!modal) return;
+      if ($("reportProduct")) $("reportProduct").value = prefill.product || "";
+      if ($("reportBarcode")) $("reportBarcode").value = prefill.barcode || "";
+      if ($("reportNafdac")) $("reportNafdac").value = prefill.nafdac || "";
+      if ($("reportDetails")) $("reportDetails").value = prefill.details || "";
+      if ($("reportStatus")) $("reportStatus").textContent = "";
+      modal.classList.add("open");
+      modal.setAttribute("aria-hidden", "false");
+    }
+
+    function closeReportModal() {
+      const modal = $("reportModal");
+      if (!modal) return;
+      modal.classList.remove("open");
+      modal.setAttribute("aria-hidden", "true");
+    }
+
+    if ($("reportNavBtn")) {
+      $("reportNavBtn").addEventListener("click", function () {
+        openReportModal({});
+      });
+    }
+    if ($("closeReport")) $("closeReport").addEventListener("click", closeReportModal);
+    if ($("cancelReport")) $("cancelReport").addEventListener("click", closeReportModal);
+    if ($("reportModal")) {
+      $("reportModal").addEventListener("click", function (e) {
+        if (e.target === $("reportModal")) closeReportModal();
+      });
+    }
+    if ($("submitReport")) {
+      $("submitReport").addEventListener("click", async function () {
+        const details = ($("reportDetails") && $("reportDetails").value.trim()) || "";
+        if (!details) {
+          if ($("reportStatus")) $("reportStatus").textContent = "Please describe what looks suspicious.";
+          return;
+        }
+        if ($("reportStatus")) $("reportStatus").textContent = "Sending…";
+        try {
+          const res = await fetch(API_BASE + "/reports", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              product_name: ($("reportProduct") && $("reportProduct").value) || "",
+              barcode: ($("reportBarcode") && $("reportBarcode").value) || "",
+              nafdac_number: ($("reportNafdac") && $("reportNafdac").value) || "",
+              concern: details,
+              details: details
+            })
+          });
+          const data = await res.json().catch(function () { return {}; });
+          if (!res.ok || data.success === false) {
+            throw new Error(data.error || data.message || "Could not send report");
+          }
+          if ($("reportStatus")) {
+            $("reportStatus").textContent =
+              data.message || "Report received. Thank you.";
+          }
+          showToast("Report submitted");
+          setTimeout(closeReportModal, 1200);
+        } catch (err) {
+          if ($("reportStatus")) {
+            $("reportStatus").textContent = err.message || "Submit failed";
+          }
+        }
+      });
+    }
 
     console.log("TrueMark consumer UI ready.");
   });
