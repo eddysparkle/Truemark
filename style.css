@@ -3022,3 +3022,104 @@ button.profile-icon:active {
   background: #fff3e8;
   color: #8a5a00;
 }
+
+
+/* Saved products — polished */
+.watchlist-section {
+  margin: 12px 0 28px;
+  padding: 16px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid #d7ebe2;
+  box-shadow: 0 8px 22px rgba(11, 110, 79, 0.06);
+}
+.watchlist-list { margin-top: 4px; }
+.watch-empty {
+  text-align: center;
+  padding: 18px 12px 8px;
+}
+.watch-empty-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 10px;
+  border-radius: 14px;
+  background: #e8f5ef;
+  color: #0b6e4f;
+  display: grid;
+  place-items: center;
+  font-size: 1.4rem;
+}
+.watch-empty strong {
+  display: block;
+  font-size: 0.95rem;
+  color: #102820;
+}
+.watch-empty p {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: #5f7268;
+  line-height: 1.45;
+}
+.watch-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background: #f7fbf9;
+  border: 1px solid #dfeee6;
+}
+.watch-card-main {
+  min-width: 0;
+  flex: 1;
+}
+.watch-card-main strong {
+  display: block;
+  font-size: 0.92rem;
+  color: #102820;
+}
+.watch-card-main span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  color: #6a7f74;
+}
+.watch-card-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.watch-btn {
+  border: none;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 8px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.watch-btn-primary {
+  background: #0b6e4f;
+  color: #fff;
+}
+.watch-btn-ghost {
+  background: #fff;
+  color: #5f7268;
+  border: 1px solid #d5e0db;
+}
+.search-result-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 0 0 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #d7ebe2;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.search-result-card strong { display: block; }
+.search-result-card span { font-size: 0.8rem; color: #6a7f74; }
