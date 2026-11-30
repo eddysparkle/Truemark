@@ -107,8 +107,7 @@
 
   <div class="beta-banner" role="status">
     <strong>TrueMark Beta</strong> —
-    Scan products for information and NAFDAC check links.
-    This does not prove a physical item is genuine.
+    Scan products for catalogue information and official NAFDAC check links.
   </div>
 
   <p class="feedback-row portal-row">
@@ -235,6 +234,33 @@
     </section>
   </main>
 
+
+  
+  <div class="report-modal" id="reportModal" aria-hidden="true">
+    <div class="report-box" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+      <div class="scanner-header">
+        <div>
+          <span class="scanner-label">REPORT</span>
+          <h2 id="reportTitle">Suspicious product</h2>
+        </div>
+        <button type="button" class="close-button" id="closeReport" aria-label="Close">×</button>
+      </div>
+      <p class="buy-note">Describe what looks wrong on the pack. This is a private tip to TrueMark — not a public accusation.</p>
+      <label for="reportProduct">Product name</label>
+      <input id="reportProduct" type="text" placeholder="e.g. Minoxidil 5%" autocomplete="off">
+      <label for="reportBarcode">Barcode (if any)</label>
+      <input id="reportBarcode" type="text" placeholder="Optional" inputmode="numeric" autocomplete="off">
+      <label for="reportNafdac">NAFDAC number (if any)</label>
+      <input id="reportNafdac" type="text" placeholder="Optional" autocomplete="off">
+      <label for="reportDetails">What looks suspicious? *</label>
+      <textarea id="reportDetails" rows="4" placeholder="e.g. Seal broken, spelling error, no NAFDAC number…"></textarea>
+      <p class="msg" id="reportStatus"></p>
+      <div class="btn-row" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="scan-again-button" id="submitReport">Submit report</button>
+        <button type="button" class="chip-btn" id="cancelReport">Cancel</button>
+      </div>
+    </div>
+  </div>
 
   <div class="scanner-modal" id="scannerModal" aria-hidden="true">
     <div class="scanner-box" role="dialog" aria-modal="true" aria-labelledby="scannerTitle">
