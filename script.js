@@ -1,703 +1,922 @@
 /* =========================================================
-TRUEMARK 5.6 — AI PRODUCT RECOGNITION
-Cloudflare Workers AI + Barcode Lookup
+   TrueMark consumer app — product check UI
+   Recognition is NOT physical authenticity verification.
+   ========================================================= */
 
-IMPORTANT:
-Product recognition is NOT authenticity verification.
-========================================================= */
+(function () {
+  "use strict";
 
+  const API_BASE = "https://truemark-ai.edialeeghonghon.workers.dev";
+  const HISTORY_KEY = "truemarkScanHistory";
+  const WATCH_KEY = "truemarkWatchlist";
+  const AUTH_TOKEN_KEY = "truemark_auth_token";
 
-/* =========================
-MANUFACTURER AUTH CODE CHECK
-========================= */
-
-async function verifyAuthCodeConsumer(rawCode, resultEl) {
-  const code = String(rawCode || "").trim();
-  const target =
-    resultEl ||
-    document.getElementById("authCodeResult") ||
-    document.getElementById("scanResult");
-
-  if (!code) {
-    if (typeof showToast === "function") showToast("Enter an authentication code");
-    return;
+  function $(id) {
+    return document.getElementById(id);
   }
 
-  if (target) {
-    target.hidden = false;
-    target.className = "auth-code-result";
-    if (target.id === "scanResult") {
-      target.className = "scan-result";
-      target.innerHTML = "<p>Checking authentication code…</p>";
-    } else {
-      target.textContent = "Checking authentication code…";
-    }
+  function escapeHTML(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
-  if (scannerStatus) scannerStatus.textContent = "Checking manufacturer authentication code…";
 
-  try {
-    const base =
-      (typeof API_URL === "string" && API_URL.replace(/\/recognize\/?$/, "")) ||
-      "https://truemark-ai.edialeeghonghon.workers.dev";
-    const response = await fetch(base + "/verify/auth-code", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: code })
-    });
-    let data;
+  function showToast(message) {
+    const toast = $("toast");
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(function () {
+      toast.classList.remove("show");
+    }, 2800);
+  }
+
+  function getAuthToken() {
     try {
-      data = await response.json();
-    } catch {
-      throw new Error("Invalid response from TrueMark server.");
+      return (
+        localStorage.getItem(AUTH_TOKEN_KEY) ||
+        localStorage.getItem("truemarkAuthToken") ||
+        ""
+      );
+    } catch (e) {
+      return "";
     }
+  }
 
-    const status = String(data.status || data.classification || "").toLowerCase();
-    const title = data.title || "Authentication code check";
-    const message =
-      data.message ||
-      data.error ||
-      "No additional detail returned.";
-    const authenticated = !!(data.authenticated || (data.extra && data.extra.authenticated));
-    const scanCount =
-      data.scan_count != null
-        ? data.scan_count
-        : data.extra && data.extra.scan_count != null
-        ? data.extra.scan_count
-        : null;
-    const disclaimer =
-      data.disclaimer ||
-      (data.extra && data.extra.disclaimer) ||
-      "This checks a manufacturer-issued code only. It is not a NAFDAC registration check and does not prove the physical item is genuine by itself.";
+  /* ---------- History ---------- */
+  function getHistory() {
+    try {
+      return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    } catch (e) {
+      return [];
+    }
+  }
 
-    let tone = "is-warn";
-    if (status === "authenticated" || authenticated) tone = "is-ok";
-    if (status === "high_risk" || status === "revoked") tone = "is-bad";
-    if (status === "unverified" || status === "not_found") tone = "is-warn";
+  function setHistory(list) {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify((list || []).slice(0, 40)));
+  }
 
-    const html =
-      "<strong>" +
-      (typeof escapeHTML === "function" ? escapeHTML(title) : title) +
-      "</strong>" +
-      "<p>" +
-      (typeof escapeHTML === "function" ? escapeHTML(message) : message) +
+  function saveScan(identifier, name, method) {
+    try {
+      const history = getHistory();
+      history.unshift({
+        barcode: identifier || "",
+        name: name || "Product scan",
+        method: method || "Scanned",
+        date: new Date().toLocaleString()
+      });
+      setHistory(history);
+      displayHistory();
+    } catch (e) {
+      console.warn(e);
+    }
+  }
+
+  function renderHistoryItems(history) {
+    const historyList = $("historyList");
+    if (!historyList) return;
+    if (!history.length) {
+      historyList.innerHTML =
+        '<div class="empty-state"><span class="empty-icon">▦</span><h3>No scans yet</h3><p>Products you scan will appear here.</p></div>';
+      return;
+    }
+    historyList.innerHTML = history
+      .map(function (item) {
+        const blob = ((item.name || "") + " " + (item.method || "")).toLowerCase();
+        const unmatched = /no match|not found|unavailable|not identified|no catalogue|lookup unavailable/.test(
+          blob
+        );
+        const kind = unmatched ? "unmatched" : "matched";
+        return (
+          '<div class="history-item history-item--' +
+          kind +
+          '" data-kind="' +
+          kind +
+          '"><div><strong>' +
+          escapeHTML(item.name) +
+          "</strong><small>" +
+          escapeHTML(item.method || "Scanned") +
+          " · " +
+          escapeHTML(item.barcode || "") +
+          "</small><small>" +
+          escapeHTML(item.date || "") +
+          '</small></div><span class="history-badge">' +
+          (unmatched ? "No match" : "Logged") +
+          "</span></div>"
+        );
+      })
+      .join("");
+  }
+
+  function displayHistory() {
+    renderHistoryItems(getHistory());
+    const active = document.querySelector(".history-filter.active");
+    applyHistoryFilter(active ? active.getAttribute("data-filter") : "all");
+  }
+
+  function applyHistoryFilter(filter) {
+    document.querySelectorAll("#historyList .history-item").forEach(function (el) {
+      const kind = el.getAttribute("data-kind") || "";
+      let show = true;
+      if (filter === "matched") show = kind === "matched";
+      else if (filter === "unmatched") show = kind === "unmatched";
+      el.style.display = show ? "" : "none";
+    });
+  }
+
+  function clearAllHistory() {
+    try {
+      localStorage.removeItem(HISTORY_KEY);
+    } catch (e) {}
+    displayHistory();
+    showToast("History cleared");
+  }
+
+  /* ---------- Watchlist (Saved products) ---------- */
+  function loadWatchlist() {
+    try {
+      return JSON.parse(localStorage.getItem(WATCH_KEY) || "[]");
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveWatchlist(items) {
+    localStorage.setItem(WATCH_KEY, JSON.stringify((items || []).slice(0, 30)));
+  }
+
+  function addToWatchlist(entry) {
+    if (!entry || !String(entry.name || "").trim()) {
+      showToast("Nothing to save yet — open a product result first");
+      return;
+    }
+    const name = String(entry.name).trim();
+    const list = loadWatchlist().filter(function (x) {
+      return String(x.name).toLowerCase() !== name.toLowerCase();
+    });
+    list.unshift({
+      name: name,
+      brand: entry.brand || "",
+      barcode: entry.barcode || "",
+      savedAt: new Date().toISOString()
+    });
+    saveWatchlist(list);
+    renderWatchlist();
+    showToast("Saved · " + name);
+    const section = $("watchlistSection");
+    if (section) section.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function removeFromWatchlist(name) {
+    saveWatchlist(
+      loadWatchlist().filter(function (x) {
+        return String(x.name).toLowerCase() !== String(name || "").toLowerCase();
+      })
+    );
+    renderWatchlist();
+    showToast("Removed from saved");
+  }
+
+  function renderWatchlist() {
+    const box = $("watchlistList");
+    if (!box) return;
+    const list = loadWatchlist();
+    if (!list.length) {
+      box.innerHTML =
+        '<div class="watch-empty">' +
+        '<div class="watch-empty-icon">☆</div>' +
+        "<strong>No saved products yet</strong>" +
+        "<p>After you search or scan, tap <b>Save product</b> on the result. Saved items appear here for quick re-check.</p>" +
+        "</div>";
+      return;
+    }
+    box.innerHTML = list
+      .map(function (item) {
+        return (
+          '<div class="watch-card">' +
+          '<div class="watch-card-main">' +
+          "<strong>" +
+          escapeHTML(item.name) +
+          "</strong>" +
+          "<span>" +
+          escapeHTML(item.brand || item.barcode || "Tap to search again") +
+          "</span>" +
+          "</div>" +
+          '<div class="watch-card-actions">' +
+          '<button type="button" class="watch-btn watch-btn-primary" data-watch-search="' +
+          escapeHTML(item.name) +
+          '">Check</button>' +
+          '<button type="button" class="watch-btn watch-btn-ghost" data-watch-remove="' +
+          escapeHTML(item.name) +
+          '">Remove</button>' +
+          "</div></div>"
+        );
+      })
+      .join("");
+  }
+
+  /* ---------- Share ---------- */
+  function shareResultPayload(title, lines) {
+    return [title]
+      .concat(lines || [])
+      .concat(["", "Checked with TrueMark — Scan before you buy.", "https://eddysparkle.github.io/Truemark/"])
+      .join("\n");
+  }
+
+  async function shareTrueMarkResult(title, lines) {
+    const text = shareResultPayload(title, lines);
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: title || "TrueMark", text: text });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("Result copied");
+    } catch (e2) {
+      prompt("Copy result:", text);
+    }
+  }
+
+  function whatsAppShareResult(title, lines) {
+    window.open(
+      "https://wa.me/?text=" + encodeURIComponent(shareResultPayload(title, lines)),
+      "_blank",
+      "noopener,noreferrer"
+    );
+  }
+
+  function resultActionsHtml() {
+    return (
+      '<div class="share-row">' +
+      '<button type="button" class="chip-btn share-result-btn">Share</button>' +
+      '<button type="button" class="chip-btn whatsapp-share-btn">WhatsApp</button>' +
+      '<button type="button" class="chip-btn save-watch-btn">Save product</button>' +
+      "</div>"
+    );
+  }
+
+  function evidenceTierHtml(opts) {
+    opts = opts || {};
+    const tiers = [
+      { on: !!opts.catalogue, label: "Catalogue match", detail: "Name or barcode found in a database" },
+      { on: !!opts.manufacturer, label: "Manufacturer record", detail: "Registered on TrueMark Business" },
+      { on: !!opts.authCode, label: "Pack auth code", detail: "Manufacturer unit code matched" },
+      { on: !!opts.regulatory, label: "Regulator API", detail: "Live official confirmation when connected" }
+    ];
+    return (
+      '<div class="evidence-panel"><p class="auth-next-label">Evidence layers</p><ul class="evidence-list">' +
+      tiers
+        .map(function (t) {
+          return (
+            '<li class="evidence-tier ' +
+            (t.on ? "on" : "off") +
+            '"><span class="evidence-dot"></span><div><strong>' +
+            escapeHTML(t.label) +
+            "</strong><small>" +
+            escapeHTML(t.detail) +
+            "</small></div></li>"
+          );
+        })
+        .join("") +
+      '</ul><p class="buy-note">Green = checked. Empty is not proof of counterfeit.</p></div>'
+    );
+  }
+
+  /* ---------- Scanner UI ---------- */
+  let html5QrCode = null;
+  let cameraRunning = false;
+
+  function openScanner() {
+    const modal = $("scannerModal");
+    if (!modal) return;
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+  }
+
+  function closeScanner() {
+    const modal = $("scannerModal");
+    if (!modal) return;
+    stopCamera();
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+  }
+
+  function stopCamera() {
+    if (html5QrCode && cameraRunning) {
+      html5QrCode
+        .stop()
+        .catch(function () {})
+        .finally(function () {
+          cameraRunning = false;
+        });
+    }
+  }
+
+  function addScanAgainButton() {
+    const btn = $("scanAgain");
+    if (btn) {
+      btn.onclick = function () {
+        const sr = $("scanResult");
+        if (sr) {
+          sr.hidden = true;
+          sr.innerHTML = "";
+        }
+        if ($("scannerStatus")) $("scannerStatus").textContent = "Choose a scanning method to begin.";
+      };
+    }
+  }
+
+  /* ---------- Results ---------- */
+  function displayProduct(product, barcode, sources, options) {
+    const scanResult = $("scanResult");
+    if (!scanResult) return;
+    options = options || {};
+    sources = sources || [];
+
+    const name = product.product_name || product.name || "Product";
+    const brand = product.brands || product.brand || "";
+    const fields = [
+      ["Product", name],
+      ["Brand", brand],
+      ["Category", product.categories || product.category || ""],
+      ["Quantity", product.quantity || ""],
+      ["Barcode", barcode || product.barcode || ""]
+    ];
+
+    let fieldsHtml = fields
+      .map(function (pair) {
+        return (
+          "<p><strong>" +
+          escapeHTML(pair[0]) +
+          ":</strong> " +
+          escapeHTML(pair[1] || "Not provided") +
+          "</p>"
+        );
+      })
+      .join("");
+
+    const image = product.image_url || "";
+    const imageOk =
+      typeof image === "string" &&
+      image.length > 20 &&
+      (/^https?:\/\//i.test(image) || /^data:image\//i.test(image));
+    const imageHtml = imageOk
+      ? '<img src="' +
+        escapeHTML(image) +
+        '" alt="" style="width:140px;max-height:150px;object-fit:contain;margin:12px auto;display:block;" onerror="this.style.display=\'none\'">'
+      : "";
+
+    const sourceNames = sources.length
+      ? sources.map(function (s) { return (s && s.name) || "Catalogue"; }).join(", ")
+      : "Catalogue";
+
+    scanResult.hidden = false;
+    scanResult.innerHTML =
+      '<span class="result-check">✓</span>' +
+      "<h3>Product information found</h3>" +
+      imageHtml +
+      '<div class="product-details">' +
+      fieldsHtml +
+      "</div>" +
+      evidenceTierHtml({
+        catalogue: true,
+        manufacturer: !!(options && options.manufacturerRegistered),
+        authCode: false,
+        regulatory: false
+      }) +
+      '<div class="auth-card">' +
+      '<p class="auth-card-title">Authenticity not confirmed</p>' +
+      '<p class="auth-card-lead">A database record helps identify a product type. It does not prove the physical item in your hand is genuine.</p>' +
+      '<p class="auth-next-label">What to do next</p>' +
+      '<ul class="auth-steps compact-steps">' +
+      "<li>Match name, brand and strength on the pack</li>" +
+      "<li>Verify any NAFDAC number on official portals</li>" +
+      "<li>Use MAS SMS if the pack has a scratch code</li>" +
+      "<li>Buy only from sellers you trust</li>" +
+      "</ul>" +
+      resultActionsHtml() +
+      '<p class="buy-note">Source: ' +
+      escapeHTML(sourceNames) +
       "</p>" +
-      (scanCount != null
-        ? "<p><small>Scan count recorded: " +
-          String(scanCount) +
-          "</small></p>"
-        : "") +
-      "<p class=\"buy-note\">" +
-      (typeof escapeHTML === "function" ? escapeHTML(disclaimer) : disclaimer) +
-      "</p>";
+      "</div>" +
+      '<button id="scanAgain" class="scan-again-button" type="button">Scan another product</button>';
 
-    if (target) {
-      target.hidden = false;
-      if (target.id === "scanResult") {
-        target.className = "scan-result";
-        target.innerHTML =
+    addScanAgainButton();
+    openScanner();
+    if ($("scannerStatus")) $("scannerStatus").textContent = "Product information retrieved.";
+    saveScan(barcode || name, name, options.fromSearch ? "Name search" : "TrueMark Worker");
+  }
+
+  function showNotFound(query, message) {
+    const scanResult = $("scanResult");
+    if (!scanResult) return;
+    openScanner();
+    scanResult.hidden = false;
+    scanResult.innerHTML =
+      "<h3>No catalogue match</h3>" +
+      "<p><strong>Search:</strong> " +
+      escapeHTML(query) +
+      "</p>" +
+      '<div class="auth-card">' +
+      '<p class="auth-card-title">This does not mean the product is fake</p>' +
+      "<p class=\"auth-card-lead\">" +
+      escapeHTML(message || "TrueMark could not find this in connected catalogues. Coverage is limited and growing.") +
+      "</p>" +
+      '<p class="auth-next-label">Next step</p>' +
+      '<ul class="auth-steps compact-steps">' +
+      "<li>Photograph the product label</li>" +
+      "<li>Or scan the barcode if available</li>" +
+      "<li>Check any NAFDAC number on the pack</li>" +
+      "</ul></div>" +
+      '<button type="button" class="scan-again-button" id="labelFromNotFound">Photograph product label</button>' +
+      '<button id="scanAgain" class="scan-again-button" type="button">Try another search</button>';
+    addScanAgainButton();
+    const lab = $("labelFromNotFound");
+    if (lab && $("labelScanButton")) {
+      lab.onclick = function () {
+        $("labelScanButton").click();
+      };
+    }
+    saveScan(query, "No catalogue match found", "Search");
+  }
+
+  /* ---------- API lookups ---------- */
+  async function lookupBarcode(barcode) {
+    const scannerStatus = $("scannerStatus");
+    if (scannerStatus) scannerStatus.textContent = "Checking catalogues…";
+    openScanner();
+    try {
+      const res = await fetch(API_BASE + "/verify/barcode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ barcode: String(barcode).trim() })
+      });
+      const data = await res.json().catch(function () {
+        return {};
+      });
+      if (!res.ok || data.success === false) {
+        throw new Error(data.error || data.message || "Lookup failed (" + res.status + ")");
+      }
+      if (data.status === "not_found" || !data.product) {
+        showNotFound(barcode, data.message);
+        return;
+      }
+      const p = data.product;
+      displayProduct(
+        {
+          product_name: p.name || p.product_name,
+          brands: p.brand || p.brands,
+          categories: p.category || p.categories,
+          quantity: p.quantity || p.strength_or_size,
+          image_url: p.image_url,
+          barcode: barcode
+        },
+        barcode,
+        data.sources || [],
+        { manufacturerRegistered: !!(p.confidence === "manufacturer_registered") }
+      );
+    } catch (e) {
+      showNotFound(barcode, e.message || "Product lookup unavailable");
+    }
+  }
+
+  async function searchByName(query) {
+    const q = String(query || "").trim();
+    if (!q) {
+      showToast("Enter a product name or barcode");
+      return;
+    }
+    if (/^\d{8,14}$/.test(q)) {
+      await lookupBarcode(q);
+      return;
+    }
+    openScanner();
+    const scanResult = $("scanResult");
+    if (scanResult) {
+      scanResult.hidden = false;
+      scanResult.innerHTML = "<p>Searching catalogues…</p>";
+    }
+    try {
+      const res = await fetch(
+        API_BASE + "/search/products?q=" + encodeURIComponent(q) + "&limit=12"
+      );
+      const data = await res.json().catch(function () {
+        return {};
+      });
+      const products = (data && data.products) || [];
+      if (!products.length) {
+        showNotFound(q, data.message);
+        return;
+      }
+      if (products.length === 1) {
+        const p = products[0];
+        displayProduct(
+          {
+            product_name: p.name || p.product_name,
+            brands: p.brand || p.brands,
+            categories: p.category,
+            image_url: p.image_url,
+            barcode: p.barcode
+          },
+          p.barcode || q,
+          data.sources || [{ name: "TrueMark search" }],
+          { fromSearch: true, manufacturerRegistered: p.confidence === "manufacturer_registered" }
+        );
+        return;
+      }
+      if (scanResult) {
+        scanResult.innerHTML =
+          "<h3>Search results</h3><p class=\"buy-note\">Tap a product to open details.</p>" +
+          products
+            .map(function (p, i) {
+              return (
+                '<button type="button" class="search-result-card" data-search-i="' +
+                i +
+                '"><strong>' +
+                escapeHTML(p.name || p.product_name || "Product") +
+                "</strong><span>" +
+                escapeHTML(p.brand || "") +
+                "</span></button>"
+              );
+            })
+            .join("") +
+          '<button id="scanAgain" class="scan-again-button" type="button">Close</button>';
+        addScanAgainButton();
+        scanResult._searchProducts = products;
+        scanResult.querySelectorAll("[data-search-i]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const i = Number(btn.getAttribute("data-search-i"));
+            const p = products[i];
+            if (!p) return;
+            displayProduct(
+              {
+                product_name: p.name || p.product_name,
+                brands: p.brand,
+                categories: p.category,
+                image_url: p.image_url,
+                barcode: p.barcode
+              },
+              p.barcode || q,
+              [{ name: "TrueMark search" }],
+              { fromSearch: true, manufacturerRegistered: p.confidence === "manufacturer_registered" }
+            );
+          });
+        });
+      }
+      saveScan(q, products[0].name || "Name search", "Name search");
+    } catch (e) {
+      showNotFound(q, e.message || "Search unavailable");
+    }
+  }
+
+  /* ---------- Auth code ---------- */
+  async function verifyAuthCodeConsumer(rawCode) {
+    const code = String(rawCode || "").trim();
+    if (!code) {
+      showToast("Enter an authentication code");
+      return;
+    }
+    openScanner();
+    const scanResult = $("scanResult");
+    const homeResult = $("authCodeResult");
+    if (scanResult) {
+      scanResult.hidden = false;
+      scanResult.innerHTML = "<p>Checking authentication code…</p>";
+    }
+    try {
+      const res = await fetch(API_BASE + "/verify/auth-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: code })
+      });
+      const data = await res.json().catch(function () {
+        return {};
+      });
+      const title = data.title || "Authentication code check";
+      const message = data.message || data.error || "No detail returned.";
+      const status = String(data.status || data.classification || "").toLowerCase();
+      let tone = "is-warn";
+      if (status === "authenticated") tone = "is-ok";
+      if (status === "high_risk") tone = "is-bad";
+      const html =
+        "<strong>" +
+        escapeHTML(title) +
+        "</strong><p>" +
+        escapeHTML(message) +
+        "</p>" +
+        '<p class="buy-note">Manufacturer code check only — not a NAFDAC registration check.</p>';
+      if (homeResult) {
+        homeResult.hidden = false;
+        homeResult.className = "auth-code-result " + tone;
+        homeResult.innerHTML = html;
+      }
+      if (scanResult) {
+        scanResult.innerHTML =
           '<div class="auth-code-result ' +
           tone +
           '">' +
           html +
           "</div>" +
-          '<button id="scanAgain" class="scan-again-button" type="button">Scan another product</button>';
-        if (typeof addScanAgainButton === "function") addScanAgainButton();
-      } else {
-        target.className = "auth-code-result " + tone;
-        target.innerHTML = html;
+          resultActionsHtml() +
+          '<button id="scanAgain" class="scan-again-button" type="button">Done</button>';
+        addScanAgainButton();
       }
-    }
-
-    if (typeof saveScan === "function") {
-      saveScan(
-        code,
-        title,
-        "Auth code · " + (status || "check")
-      );
-    }
-    if (scannerStatus) {
-      scannerStatus.textContent = title;
-    }
-  } catch (error) {
-    const msg = error && error.message ? error.message : "Could not verify code.";
-    if (target) {
-      target.hidden = false;
-      target.className =
-        target.id === "scanResult" ? "scan-result" : "auth-code-result is-bad";
-      target.innerHTML =
-        "<strong>Verification unavailable</strong><p>" +
-        (typeof escapeHTML === "function" ? escapeHTML(msg) : msg) +
-        "</p>";
-    }
-    if (scannerStatus) scannerStatus.textContent = msg;
-  }
-}
-
-
-document.addEventListener("DOMContentLoaded", () => {
-
-const $ = id => document.getElementById(id);
-
-const API_URL =
-"https://truemark-ai.edialeeghonghon.workers.dev/recognize";
-
-const HISTORY_KEY = "truemarkScanHistory";
-
-const scanButton = $("scanButton");
-const navScan = $("navScan");
-const scannerModal = $("scannerModal");
-const closeScanner = $("closeScanner");
-const startCameraButton = $("startCamera");
-const labelScanButton = $("labelScanButton");
-const labelImageInput = $("labelImageInput");
-const scannerStatus = $("scannerStatus");
-const scanResult = $("scanResult");
-const historyList = $("historyList");
-const toast = $("toast");
-
-let html5QrCode = null;
-let cameraRunning = false;
-let startingCamera = false;
-let processingScan = false;
-
-let lastSearchContext = null;
-let lastFdaRecalls = []; // { query, products } for back-to-results
-
-
-if (labelImageInput) {
-labelImageInput.multiple = true;
-labelImageInput.accept = "image/*";
-}
-
-/* =========================
-GENERAL HELPERS
-========================= */
-
-function showToast(message) {
-if (!toast) return;
-
-toast.textContent = message;  
-toast.classList.add("show");  
-
-clearTimeout(showToast.timer);  
-
-showToast.timer = setTimeout(() => {  
-  toast.classList.remove("show");  
-}, 3000);
-
-}
-
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (ch) => {
-    switch (ch) {
-      case "&": return "&amp;";
-      case "<": return "&lt;";
-      case ">": return "&gt;";
-      case '"': return "&quot;";
-      case "'": return "&#39;";
-      default: return ch;
-    }
-  });
-}
-
-const API_BASE = "https://truemark-ai.edialeeghonghon.workers.dev";
-
-function getAuthToken() {
-  try {
-    return localStorage.getItem("truemark_auth_token") || localStorage.getItem("truemarkAuthToken") || "";
-  } catch {
-    return "";
-  }
-}
-
-function getHistory() {
-  try {
-    const data = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
-}
-
-function setLocalHistory(list) {
-  localStorage.setItem(HISTORY_KEY, JSON.stringify((list || []).slice(0, 40)));
-}
-
-async function pushHistoryToCloud(identifier, name, method) {
-  const token = getAuthToken();
-  if (!token) return;
-  try {
-    await fetch(API_BASE + "/auth/history", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + token
-      },
-      body: JSON.stringify({
-        identifier: identifier || "",
-        product_name: name || "",
-        method: method || "Scanned"
-      })
-    });
-  } catch (error) {
-    console.warn("Cloud history save failed:", error);
-  }
-}
-
-async function fetchCloudHistory() {
-  const token = getAuthToken();
-  if (!token) return null;
-  try {
-    const response = await fetch(API_BASE + "/auth/history", {
-      method: "GET",
-      headers: { Authorization: "Bearer " + token }
-    });
-    const data = await response.json();
-    if (!response.ok || !data.success) return null;
-    return (data.history || []).map((row) => ({
-      barcode: row.identifier || "",
-      name: row.product_name || "Product scan",
-      method: row.method || "Scanned",
-      date: row.created_at
-        ? new Date(row.created_at).toLocaleString()
-        : "",
-      cloud: true
-    }));
-  } catch (error) {
-    console.warn("Cloud history load failed:", error);
-    return null;
-  }
-}
-
-function saveScan(identifier, name, method) {
-  try {
-    const history = getHistory();
-    history.unshift({
-      barcode: identifier || "No barcode",
-      name: name || "Product scan",
-      method: method || "Scanned",
-      date: new Date().toLocaleString()
-    });
-    setLocalHistory(history);
-    
-/* Share / WhatsApp / watchlist / history filters */
-document.addEventListener("click", function (ev) {
-  const t = ev.target;
-  if (!t || !t.closest) return;
-
-  const wa = t.closest(".whatsapp-share-btn");
-  if (wa) {
-    ev.preventDefault();
-    const box = document.getElementById("scanResult") || document.getElementById("authCodeResult");
-    const titleEl = box ? box.querySelector("h3, .auth-card-title, strong") : null;
-    const title = titleEl ? titleEl.textContent : "TrueMark check";
-    const lines = [];
-    if (box) {
-      box.querySelectorAll(".product-details p, .auth-card-lead").forEach(function (p) {
-        const text = (p.textContent || "").trim();
-        if (text) lines.push(text);
-      });
-    }
-    if (typeof whatsAppShareResult === "function") whatsAppShareResult(title, lines.slice(0, 8));
-    return;
-  }
-
-  const sw = t.closest(".save-watch-btn");
-  if (sw) {
-    ev.preventDefault();
-    const box = document.getElementById("scanResult");
-    let name = "";
-    let brand = "";
-    let barcode = "";
-    if (box) {
-      box.querySelectorAll(".product-details p").forEach(function (p) {
-        const text = (p.textContent || "").trim();
-        if (/^Product:/i.test(text)) name = text.replace(/^Product:\s*/i, "");
-        if (/^Brand:/i.test(text)) brand = text.replace(/^Brand:\s*/i, "");
-        if (/^Barcode:/i.test(text)) barcode = text.replace(/^Barcode:\s*/i, "");
-      });
-    }
-    if (!name) name = "Saved product";
-    if (typeof addToWatchlist === "function") addToWatchlist({ name: name, brand: brand, barcode: barcode });
-    return;
-  }
-
-  const wi = t.closest(".watch-item");
-  if (wi) {
-    const n = wi.getAttribute("data-watch-name");
-    const search = document.getElementById("productSearch");
-    if (search && n) {
-      search.value = n;
-      const form = document.getElementById("searchForm");
-      if (form) {
-        if (form.requestSubmit) form.requestSubmit();
-        else form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
-      }
+      saveScan(code, title, "Auth code");
+    } catch (e) {
+      showToast(e.message || "Could not verify code");
     }
   }
-});
 
-function applyHistoryFilter(filter) {
-  const items = document.querySelectorAll("#historyList .history-item");
-  items.forEach(function (el) {
-    const kind = el.getAttribute("data-kind") || "";
-    let show = true;
-    if (filter === "matched") show = kind === "matched";
-    else if (filter === "unmatched") show = kind === "unmatched";
-    el.style.display = show ? "" : "none";
-  });
-}
-
-document.addEventListener("click", function (ev) {
-  const btn = ev.target && ev.target.closest ? ev.target.closest(".history-filter") : null;
-  if (!btn) return;
-  ev.preventDefault();
-  document.querySelectorAll(".history-filter").forEach(function (b) {
-    b.classList.remove("active");
-  });
-  btn.classList.add("active");
-  applyHistoryFilter(btn.getAttribute("data-filter") || "all");
-});
-
-
-displayHistory();
-if (typeof renderWatchlist === "function") renderWatchlist();
-    if (typeof pushHistoryToCloud === "function") {
-      pushHistoryToCloud(identifier, name, method);
+  /* ---------- Label / AI ---------- */
+  async function recognizeLabelFiles(files) {
+    if (!files || !files.length) return;
+    openScanner();
+    const scanResult = $("scanResult");
+    if (scanResult) {
+      scanResult.hidden = false;
+      scanResult.innerHTML = "<p>Analysing label photo…</p>";
     }
-  } catch (error) {
-    console.warn("History error:", error);
-  }
-}
-
-function renderHistoryItems(history) {
-  if (!historyList) return;
-  if (!history.length) {
-    historyList.innerHTML =
-      '<div class="empty-state">' +
-      '<span class="empty-icon">▦</span>' +
-      "<h3>No scans yet</h3>" +
-      "<p>Products you scan will appear here.</p>" +
-      "</div>";
-    return;
-  }
-  historyList.innerHTML = history
-    .map((item) => {
-      const blob = (
-        (item.name || "") +
-        " " +
-        (item.method || "") +
-        " " +
-        (item.barcode || "")
-      ).toLowerCase();
-      const unmatched = /no match|not found|unavailable|not identified|no catalogue|lookup unavailable/.test(
-        blob
-      );
-      const kind = unmatched ? "unmatched" : "matched";
-      return (
-        '<div class="history-item history-item--' +
-        kind +
-        '" data-kind="' +
-        kind +
-        '"><div><strong>' +
-        escapeHTML(item.name) +
-        "</strong><small>" +
-        escapeHTML(item.method || "Scanned") +
-        " · " +
-        escapeHTML(item.barcode || "") +
-        "</small><small>" +
-        escapeHTML(item.date || "") +
-        (item.cloud ? " · account" : "") +
-        '</small></div><span class="history-badge">' +
-        (unmatched ? "No match" : "Logged") +
-        "</span></div>"
-      );
-    })
-    .join("");
-}
-
-function displayHistory() {
-  if (!historyList) return;
-  const local = getHistory();
-  renderHistoryItems(local);
-  fetchCloudHistory().then((cloud) => {
-    if (!cloud || !cloud.length) return;
-    // Prefer account history when signed in
-    renderHistoryItems(cloud);
-  });
-}
-
-function clearHistoryLocal() {
-  try {
-    localStorage.removeItem(HISTORY_KEY);
-  } catch (error) {
-    console.warn(error);
-  }
-}
-
-async function clearAllHistory() {
-  clearHistoryLocal();
-  const token = getAuthToken();
-  if (token) {
     try {
-      await fetch(API_BASE + "/auth/history", {
-        method: "DELETE",
-        headers: { Authorization: "Bearer " + token }
+      const file = files[0];
+      const dataUrl = await new Promise(function (resolve, reject) {
+        const reader = new FileReader();
+        reader.onload = function () {
+          resolve(reader.result);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
       });
-    } catch (error) {
-      console.warn("Cloud history clear failed:", error);
+      const res = await fetch(API_BASE + "/recognize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: dataUrl })
+      });
+      const data = await res.json().catch(function () {
+        return {};
+      });
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Recognition unavailable");
+      }
+      const p = data.product || {};
+      displayProduct(
+        {
+          product_name: p.product_name || "Label scan",
+          brands: p.brand,
+          categories: p.category,
+          quantity: p.strength_or_size || "",
+          barcode: p.barcode
+        },
+        p.barcode || "Label photo",
+        [{ name: "TrueMark AI label assist" }],
+        { fromSearch: false }
+      );
+      if (p.nafdac_number && scanResult) {
+        scanResult.innerHTML +=
+          '<p class="buy-note">Possible NAFDAC on label: <strong>' +
+          escapeHTML(p.nafdac_number) +
+          "</strong></p>";
+      }
+    } catch (e) {
+      if (scanResult) {
+        scanResult.innerHTML =
+          "<h3>Label analysis unavailable</h3><p>" +
+          escapeHTML(e.message || "") +
+          '</p><button id="scanAgain" class="scan-again-button" type="button">Try again</button>';
+        addScanAgainButton();
+      }
     }
   }
-  displayHistory();
-  showToast("History cleared");
-}
 
-async function loadSafetyAlerts() {
-  const panel = document.getElementById("alertsPanel");
-  if (!panel) return;
-
-  panel.hidden = false;
-  panel.innerHTML =
-    '<div class="alerts-shell alerts-loading">' +
-    '<p class="alerts-loading-text">Fetching safety updates…</p>' +
-    '<div class="alerts-spinner"></div>' +
-    "</div>";
-
-  try {
-    const base =
-      (typeof API_URL === "string" && API_URL.replace(/\/recognize\/?$/, "")) ||
-      "https://truemark-ai.edialeeghonghon.workers.dev";
-    const response = await fetch(base + "/alerts/safety");
-    const data = await response.json().catch(() => ({}));
-    const items = (data && data.alerts) || [];
-    if (!items.length) {
-      panel.innerHTML =
-        '<div class="alerts-shell"><p class="buy-note">No live alerts right now. Check NAFDAC and FDA channels for official notices.</p>' +
-        '<p><a href="https://www.nafdac.gov.ng/" target="_blank" rel="noopener">NAFDAC</a> · ' +
-        '<a href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noopener">FDA recalls</a></p></div>';
+  /* ---------- Camera barcode ---------- */
+  async function startBarcodeCamera() {
+    const status = $("scannerStatus");
+    if (typeof Html5Qrcode === "undefined") {
+      if (status) status.textContent = "Barcode library not loaded. Use search or label photo.";
       return;
     }
-    panel.innerHTML =
-      '<div class="alerts-shell">' +
-      items
-        .slice(0, 8)
+    try {
+      if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+      if (status) status.textContent = "Starting camera…";
+      await html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 240, height: 140 } },
+        function (decoded) {
+          stopCamera();
+          lookupBarcode(decoded);
+        }
+      );
+      cameraRunning = true;
+      if (status) status.textContent = "Point at a barcode";
+    } catch (e) {
+      if (status) status.textContent = "Camera unavailable — use search or label photo.";
+    }
+  }
+
+  /* ---------- Alerts ---------- */
+  async function loadSafetyAlerts() {
+    const panel = $("alertsPanel");
+    if (!panel) return;
+    panel.hidden = false;
+    panel.innerHTML = "<p class=\"buy-note\">Loading safety updates…</p>";
+    try {
+      const res = await fetch(API_BASE + "/alerts/safety");
+      const data = await res.json().catch(function () {
+        return {};
+      });
+      const items = data.alerts || [];
+      if (!items.length) {
+        panel.innerHTML =
+          '<p class="buy-note">No live feed items. Use official channels:</p>' +
+          '<p><a href="https://www.nafdac.gov.ng/" target="_blank" rel="noopener">NAFDAC</a> · ' +
+          '<a href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noopener">FDA recalls</a></p>';
+        return;
+      }
+      panel.innerHTML = items
+        .slice(0, 6)
         .map(function (a) {
           return (
             "<article class=\"alert-item\"><strong>" +
             escapeHTML(a.title || "Alert") +
             "</strong><p>" +
-            escapeHTML(a.summary || a.description || "") +
+            escapeHTML(a.summary || "") +
             "</p></article>"
           );
         })
-        .join("") +
-      "</div>";
-  } catch (e) {
-    panel.innerHTML =
-      '<div class="alerts-shell"><p class="buy-note">Could not load alerts. ' +
-      escapeHTML(e.message || "") +
-      "</p></div>";
-  }
-}
-
-const viewHistory = $("viewHistory");
-if (viewHistory) {
-  viewHistory.addEventListener("click", () => {
-    const section = $("history");
-    if (section) section.scrollIntoView({ behavior: "smooth" });
-  });
-}
-
-const clearHistoryBtn = $("clearHistory");
-if (clearHistoryBtn) {
-  clearHistoryBtn.addEventListener("click", () => {
-    if (confirm("Clear recent activity on this device" + (getAuthToken() ? " and your account history?" : "?"))) {
-      clearAllHistory();
+        .join("");
+    } catch (e) {
+      panel.innerHTML =
+        '<p class="buy-note">Could not load alerts. Try NAFDAC or FDA websites.</p>';
     }
-  });
-}
-
-const alertsCard = $("alerts");
-if (alertsCard) {
-  alertsCard.style.cursor = "pointer";
-  alertsCard.addEventListener("click", () => {
-    loadSafetyAlerts();
-  });
-}
-
-
-
-
-
-
-
-
-
-const NAFDAC_VERIFY_URL =
-  "https://truemark-ai.edialeeghonghon.workers.dev/verify/nafdac";
-
-async function verifyNafdacOnTrueMark(nafdacNumber) {
-  const response = await fetch(NAFDAC_VERIFY_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      nafdac_number: String(nafdacNumber || "").trim()
-    })
-  });
-
-  let data;
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error("Invalid response from TrueMark NAFDAC check.");
   }
 
-  if (!response.ok || data.success === false) {
-    throw new Error(data.error || data.message || "NAFDAC check failed.");
+  /* ---------- Collect result lines for share ---------- */
+  function linesFromResultBox() {
+    const box = $("scanResult") || $("authCodeResult");
+    const lines = [];
+    if (box) {
+      box.querySelectorAll(".product-details p, .auth-card-lead, .auth-code-result p").forEach(function (p) {
+        const t = (p.textContent || "").trim();
+        if (t) lines.push(t);
+      });
+    }
+    return lines.slice(0, 8);
   }
 
-  return data;
-}
-
-async function runNafdacCheckAndShow(nafdacNumber) {
-  if (!scanResult) return;
-
-  scanResult.innerHTML = `
-    <h3>Checking NAFDAC number…</h3>
-    <p>${escapeHTML(String(nafdacNumber || ""))}</p>
-  `;
-  scanResult.hidden = false;
-
-  try {
-    const data = await verifyNafdacOnTrueMark(nafdacNumber);
-    renderNafdacCheckResult(data);
-    saveScan(
-      data.nafdac_number || nafdacNumber,
-      data.title || "NAFDAC check",
-      "TrueMark NAFDAC"
-    );
-  } catch (error) {
-    scanResult.innerHTML = `
-      <h3>NAFDAC check could not be completed</h3>
-      <p>${escapeHTML(error.message || "Network error")}</p>
-      <p>
-        You can still verify manually on
-        <a href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAPAMS</a>
-        or
-        <a href="https://greenbook.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">Greenbook</a>.
-      </p>
-      <button id="scanAgain" class="scan-again-button" type="button">Scan another product</button>
-    `;
-    addScanAgainButton();
-  }
-}
-
-function renderNafdacCheckResult(data) {
-  if (!scanResult) return;
-
-  const number = data.nafdac_number || "";
-  const steps = Array.isArray(data.how_to_check) ? data.how_to_check : [];
-  const napams = (data.official_links && data.official_links.napams)
-    ? data.official_links.napams
-    : "https://registration.nafdac.gov.ng/";
-  const greenbook = (data.official_links && data.official_links.greenbook)
-    ? data.official_links.greenbook
-    : "https://greenbook.nafdac.gov.ng/";
-
-  let stepsHtml = "";
-  for (let i = 0; i < steps.length; i++) {
-    stepsHtml += "<li>" + escapeHTML(steps[i]) + "</li>";
+  function nameFromResultBox() {
+    const box = $("scanResult");
+    if (!box) return "";
+    let name = "";
+    let brand = "";
+    let barcode = "";
+    box.querySelectorAll(".product-details p").forEach(function (p) {
+      const t = (p.textContent || "").trim();
+      if (/^Product:/i.test(t)) name = t.replace(/^Product:\s*/i, "");
+      if (/^Brand:/i.test(t)) brand = t.replace(/^Brand:\s*/i, "");
+      if (/^Barcode:/i.test(t)) barcode = t.replace(/^Barcode:\s*/i, "");
+    });
+    return { name: name, brand: brand, barcode: barcode };
   }
 
-  scanResult.innerHTML =
-    "<h3>" + escapeHTML(data.title || "NAFDAC check") + "</h3>" +
-    "<p><strong>Status:</strong> " + escapeHTML(data.status || "official_check_required") + "</p>" +
-    '<div class="verification-warning" style="border-left:4px solid #0b6e4f;">' +
-      "<strong>NAFDAC number</strong>" +
-      '<p style="font-size:1.25rem;font-weight:700;">' + escapeHTML(number) + "</p>" +
-      "<p>" + escapeHTML(data.message || "") + "</p>" +
-    "</div>" +
-    '<div class="product-details">' +
-      "<strong>How to complete the official check</strong>" +
-      "<ol>" + stepsHtml + "</ol>" +
-    "</div>" +
-    '<p style="display:flex;flex-direction:column;gap:8px;">' +
-      '<button id="copyNafdacBtn" class="scan-again-button" type="button">Copy NAFDAC number</button>' +
-      '<a class="scan-again-button" style="text-align:center;text-decoration:none;" href="' + escapeHTML(napams) + '" target="_blank" rel="noopener noreferrer">Open NAPAMS Verify Product</a>' +
-      '<a class="scan-again-button" style="text-align:center;text-decoration:none;" href="' + escapeHTML(greenbook) + '" target="_blank" rel="noopener noreferrer">Open NAFDAC Greenbook</a>' +
-    "</p>" +
-    '<div class="verification-warning">' +
-      "<strong>Registration is not authenticity</strong>" +
-      "<p>" + escapeHTML(data.disclaimer || "A registration record does not prove this physical item is genuine.") + "</p>" +
-    "</div>" +
-    '<button id="scanAgain" class="scan-again-button" type="button">Scan another product</button>';
+  /* ---------- Boot ---------- */
+  document.addEventListener("DOMContentLoaded", function () {
+    displayHistory();
+    renderWatchlist();
 
-  scanResult.hidden = false;
+    const searchForm = $("searchForm");
+    if (searchForm) {
+      searchForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        searchByName(($("productSearch") && $("productSearch").value) || "");
+      });
+    }
 
-  const copyBtn = $("copyNafdacBtn");
-  if (copyBtn) {
-    copyBtn.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(number);
-        showToast("NAFDAC number copied");
-      } catch {
-        showToast("Copy failed — select the number manually");
+    const scanButton = $("scanButton");
+    const navScan = $("navScan");
+    if (scanButton) scanButton.addEventListener("click", openScanner);
+    if (navScan) navScan.addEventListener("click", openScanner);
+    if ($("closeScanner")) $("closeScanner").addEventListener("click", closeScanner);
+    if ($("startCamera")) $("startCamera").addEventListener("click", startBarcodeCamera);
+    if ($("labelScanButton") && $("labelImageInput")) {
+      $("labelScanButton").addEventListener("click", function () {
+        $("labelImageInput").click();
+      });
+      $("labelImageInput").addEventListener("change", function () {
+        recognizeLabelFiles($("labelImageInput").files);
+      });
+    }
+
+    if ($("authCodeForm")) {
+      $("authCodeForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        verifyAuthCodeConsumer(($("authCodeInput") && $("authCodeInput").value) || "");
+      });
+    }
+    if ($("scannerAuthCodeBtn")) {
+      $("scannerAuthCodeBtn").addEventListener("click", function () {
+        verifyAuthCodeConsumer(($("scannerAuthCodeInput") && $("scannerAuthCodeInput").value) || "");
+      });
+    }
+
+    if ($("viewHistory")) {
+      $("viewHistory").addEventListener("click", function () {
+        const section = $("history");
+        if (section) section.scrollIntoView({ behavior: "smooth" });
+      });
+    }
+    if ($("clearHistory")) {
+      $("clearHistory").addEventListener("click", function () {
+        if (confirm("Clear recent activity on this device?")) clearAllHistory();
+      });
+    }
+
+    document.querySelectorAll(".history-filter").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.querySelectorAll(".history-filter").forEach(function (b) {
+          b.classList.remove("active");
+          b.setAttribute("aria-selected", "false");
+        });
+        btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
+        applyHistoryFilter(btn.getAttribute("data-filter") || "all");
+      });
+    });
+
+    document.querySelectorAll(".category-card").forEach(function (card) {
+      card.addEventListener("click", function () {
+        const cat = card.getAttribute("data-category") || "";
+        if ($("productSearch")) $("productSearch").value = cat;
+        searchByName(cat);
+      });
+    });
+
+    if ($("alerts")) {
+      $("alerts").style.cursor = "pointer";
+      $("alerts").addEventListener("click", loadSafetyAlerts);
+    }
+
+    /* delegated actions */
+    document.addEventListener("click", function (ev) {
+      const t = ev.target;
+      if (!t || !t.closest) return;
+
+      if (t.closest(".share-result-btn")) {
+        ev.preventDefault();
+        const titleEl = ($("scanResult") || {}).querySelector
+          ? $("scanResult").querySelector("h3")
+          : null;
+        shareTrueMarkResult(titleEl ? titleEl.textContent : "TrueMark check", linesFromResultBox());
+        return;
+      }
+      if (t.closest(".whatsapp-share-btn")) {
+        ev.preventDefault();
+        const titleEl = ($("scanResult") || {}).querySelector
+          ? $("scanResult").querySelector("h3")
+          : null;
+        whatsAppShareResult(titleEl ? titleEl.textContent : "TrueMark check", linesFromResultBox());
+        return;
+      }
+      if (t.closest(".save-watch-btn")) {
+        ev.preventDefault();
+        addToWatchlist(nameFromResultBox());
+        return;
+      }
+      const searchBtn = t.closest("[data-watch-search]");
+      if (searchBtn) {
+        ev.preventDefault();
+        const n = searchBtn.getAttribute("data-watch-search");
+        if ($("productSearch")) $("productSearch").value = n;
+        searchByName(n);
+        return;
+      }
+      const remBtn = t.closest("[data-watch-remove]");
+      if (remBtn) {
+        ev.preventDefault();
+        removeFromWatchlist(remBtn.getAttribute("data-watch-remove"));
       }
     });
-  }
 
-  addScanAgainButton();
-
-  if (scannerStatus) {
-    scannerStatus.textContent =
-      "NAFDAC number ready. Complete the official check on NAFDAC portals.";
-  }
-}
-
-  
-
-
-const manualNafdacBtn = $("manualNafdacBtn");
-const manualNafdacInput = $("manualNafdacInput");
-
-if (manualNafdacBtn && manualNafdacInput) {
-  manualNafdacBtn.addEventListener("click", () => {
-    const value = manualNafdacInput.value.trim();
-    if (!value) {
-      showToast("Enter a NAFDAC number first");
-      return;
-    }
-    openScanner();
-    runNafdacCheckAndShow(value);
+    console.log("TrueMark consumer UI ready.");
   });
-}
 
-/* =========================
-INITIALISE TRUEMARK
-========================= */
-displayHistory();
-
-console.log("TrueMark 2.0 barcode intelligence initialised.");
-
-});
-
-
-/* Splash screen */
-(function () {
+  /* Splash */
   function hideSplash() {
-    const el = document.getElementById("appSplash");
+    const el = $("appSplash");
     if (!el) return;
     el.classList.add("is-done");
     el.setAttribute("aria-hidden", "true");
     setTimeout(function () {
-      if (el && el.parentNode) el.parentNode.removeChild(el);
+      if (el.parentNode) el.parentNode.removeChild(el);
     }, 600);
   }
   window.addEventListener("load", function () {
-    setTimeout(hideSplash, 1600);
+    setTimeout(hideSplash, 1500);
   });
-  // fallback if load already fired
-  if (document.readyState === "complete") {
-    setTimeout(hideSplash, 1600);
-  }
+  if (document.readyState === "complete") setTimeout(hideSplash, 1500);
 })();
