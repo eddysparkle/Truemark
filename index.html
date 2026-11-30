@@ -25,6 +25,17 @@
   <script src="auth.js" defer></script>
 </head>
 <body>
+  <div id="appSplash" class="app-splash" aria-hidden="false">
+    <div class="splash-inner">
+      <div class="splash-logo" aria-hidden="true">
+        <span class="splash-mark">✓</span>
+      </div>
+      <p class="splash-name">True<span>Mark</span></p>
+      <p class="splash-tag">Scan before you buy</p>
+      <p class="splash-from">from TrueMark</p>
+    </div>
+  </div>
+
   <header class="topbar" role="banner">
     <div class="topbar-slot topbar-slot-start">
       <button type="button" class="menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false" aria-controls="sideDrawer">
@@ -34,7 +45,12 @@
       </button>
     </div>
     <a href="#home" class="brand" aria-label="TrueMark home">
-      <span class="brand-icon" aria-hidden="true">✓</span>
+      <span class="brand-icon brand-icon-premium" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
+          <circle cx="16" cy="16" r="15" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.35"/>
+          <path d="M9 16.5l4.2 4.2L23 11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
       <span class="brand-text">True<span>Mark</span></span>
     </a>
     <div class="topbar-slot topbar-slot-end">
@@ -186,16 +202,19 @@
 
     <section class="history-section" id="history">
       <div class="history-header">
-        <h2>Recent activity</h2>
+        <div class="history-title-block">
+          <h2>Recent activity</h2>
+          <p class="history-sub">Scans on this device</p>
+        </div>
         <div class="history-actions">
-          <button id="viewHistory" type="button" class="chip-btn">View all</button>
-          <button id="clearHistory" type="button" class="chip-btn chip-btn-danger">Clear history</button>
+          <button id="viewHistory" type="button" class="hist-action-btn">View all</button>
+          <button id="clearHistory" type="button" class="hist-action-btn hist-action-danger">Clear</button>
         </div>
       </div>
-      <div class="history-filters" id="historyFilter">
-        <button type="button" class="chip-btn history-filter active" data-filter="all">All</button>
-        <button type="button" class="chip-btn history-filter" data-filter="matched">Matched</button>
-        <button type="button" class="chip-btn history-filter" data-filter="unmatched">No match</button>
+      <div class="history-filters" id="historyFilter" role="tablist" aria-label="Filter history">
+        <button type="button" class="hist-filter history-filter active" data-filter="all" role="tab" aria-selected="true">All</button>
+        <button type="button" class="hist-filter history-filter" data-filter="matched" role="tab" aria-selected="false">Matched</button>
+        <button type="button" class="hist-filter history-filter" data-filter="unmatched" role="tab" aria-selected="false">No match</button>
       </div>
       <div id="historyList" class="history-list"></div>
     </section>
