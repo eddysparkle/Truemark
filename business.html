@@ -541,6 +541,146 @@
       appearance: none;
     }
 
+  
+    .plan-grid {
+      display: grid;
+      gap: 14px;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 720px) {
+      .plan-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (min-width: 1100px) {
+      .plan-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .plan-card {
+      text-align: left;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      border: 1px solid #d5e8df;
+      border-radius: 18px;
+      background: #fff;
+      box-shadow: 0 10px 28px rgba(11, 110, 79, 0.07);
+      cursor: pointer;
+      overflow: hidden;
+      font: inherit;
+      color: inherit;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .plan-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 32px rgba(11, 110, 79, 0.12);
+    }
+    .plan-card.selected {
+      border-color: #0b6e4f;
+      box-shadow: 0 0 0 2px rgba(11, 110, 79, 0.25), 0 14px 32px rgba(11, 110, 79, 0.12);
+    }
+    .plan-card-hot {
+      border-color: #9fd6bf;
+    }
+    .plan-card-featured {
+      background: linear-gradient(180deg, #f3fbf7 0%, #ffffff 40%);
+      border-color: #0b6e4f;
+    }
+    .plan-card-top {
+      padding: 16px 16px 12px;
+      border-bottom: 1px solid #e8f0ec;
+    }
+    .plan-badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #e8f5ef;
+      color: #0b6e4f;
+      margin-bottom: 8px;
+    }
+    .plan-card-featured .plan-badge {
+      background: #0b6e4f;
+      color: #fff;
+    }
+    .plan-card h3 {
+      margin: 0 0 4px;
+      font-size: 1.05rem;
+      color: #102820;
+    }
+    .plan-headline {
+      margin: 0 0 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #0b6e4f;
+    }
+    .plan-price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+    .plan-price {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #102820;
+    }
+    .plan-period {
+      font-size: 0.8rem;
+      color: #5f7268;
+      font-weight: 600;
+    }
+    .plan-hook {
+      margin: 8px 0 0;
+      font-size: 0.78rem;
+      color: #5f7268;
+      line-height: 1.4;
+    }
+    .plan-features {
+      list-style: none;
+      margin: 0;
+      padding: 12px 16px 8px;
+    }
+    .plan-features li {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      font-size: 0.78rem;
+      line-height: 1.35;
+      margin-bottom: 8px;
+      color: #24352e;
+    }
+    .pf-check {
+      color: #0b6e4f;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .pf-lock {
+      color: #a0b0a8;
+      flex-shrink: 0;
+    }
+    .pf-off {
+      color: #8a9a93 !important;
+    }
+    .plan-card-cta {
+      display: block;
+      margin: 4px 16px 16px;
+      text-align: center;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: #0b6e4f;
+      color: #fff;
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+    .plan-card[data-selectable="0"] .plan-card-cta {
+      background: #e8f0ec;
+      color: #5f7268;
+    }
+    .plan-card-featured .plan-card-cta {
+      background: linear-gradient(135deg, #0b6e4f, #12a06c);
+      box-shadow: 0 8px 18px rgba(11, 110, 79, 0.25);
+    }
+
   </style>
 </head>
 <body>
@@ -656,7 +796,7 @@
 
     <div class="card" style="margin-top:14px;">
       <h2>Subscription plans</h2>
-      <p class="hint">Prices are managed by TrueMark admin. Checkout requires an approved company.</p>
+      <p class="hint">Tap a plan card to select it. Paid plans unlock analytics and pack-protection tools after admin approval and Paystack payment. Consumers always keep free safety checks.</p>
       <div class="plan-grid" id="planGrid"><p class="msg">Loading plans…</p></div>
       <div class="grid" style="margin-top:12px; gap:10px;">
         <div>
@@ -1030,49 +1170,189 @@
     }
   }
 
+  const PLAN_FEATURES = {
+    starter: {
+      badge: "Free",
+      headline: "Get listed",
+      hook: "Prove your brand exists on TrueMark.",
+      features: [
+        "Company profile on TrueMark Business",
+        "Up to 5 product listings",
+        "Basic dashboard",
+        "Consumer search visibility for listed products"
+      ],
+      locked: [
+        "Scan analytics",
+        "Authentication codes",
+        "Priority support"
+      ],
+      cta: "Current free tier",
+      selectable: false
+    },
+    professional: {
+      badge: "Most popular",
+      headline: "See who scans you",
+      hook: "Know when and where your products are being checked.",
+      features: [
+        "Everything in Starter",
+        "Up to 50 products",
+        "Scan volume analytics",
+        "Consumer report notifications",
+        "500 auth codes / month",
+        "Faster listing updates"
+      ],
+      locked: [
+        "Live geo heatmaps",
+        "Duplicate-code alerts",
+        "API access"
+      ],
+      cta: "Unlock analytics",
+      selectable: true
+    },
+    business: {
+      badge: "Best for brands",
+      headline: "Stop silent counterfeits",
+      hook: "Pack codes + geo alerts when the same code is abused.",
+      features: [
+        "Everything in Professional",
+        "Up to 200 products",
+        "5,000 auth codes / month",
+        "Geographic scan monitoring",
+        "Duplicate & suspicious code alerts",
+        "Counterfeit report inbox",
+        "Brand-protected product pages"
+      ],
+      locked: [
+        "Dedicated success manager",
+        "Custom API volume"
+      ],
+      cta: "Protect my packs",
+      selectable: true
+    },
+    enterprise: {
+      badge: "Custom",
+      headline: "National-scale protection",
+      hook: "For distributors and multi-brand operators who need control.",
+      features: [
+        "Everything in Business",
+        "Unlimited product capacity",
+        "Custom auth-code volume",
+        "Verification API access",
+        "Dedicated onboarding & SLA",
+        "Priority admin review",
+        "Custom reporting exports"
+      ],
+      locked: [],
+      cta: "Contact sales",
+      selectable: false
+    }
+  };
+
+  function planFeatureHtml(code, plan) {
+    const meta = PLAN_FEATURES[code] || {
+      badge: plan.name,
+      headline: plan.name,
+      hook: plan.description || "",
+      features: ["Max products: " + (plan.max_products || "—")],
+      locked: [],
+      cta: "Select",
+      selectable: code !== "starter" && code !== "enterprise"
+    };
+    const monthly = Number(plan.price_monthly_kobo || 0) / 100;
+    let priceLabel = "Custom";
+    if (code === "starter") priceLabel = "₦0";
+    else if (code === "enterprise") priceLabel = "Custom";
+    else if (monthly > 0) priceLabel = "₦" + monthly.toLocaleString();
+
+    const feats = (meta.features || [])
+      .map(function (f) {
+        return '<li class="pf-on"><span class="pf-check">✓</span>' + esc(f) + "</li>";
+      })
+      .join("");
+    const locked = (meta.locked || [])
+      .map(function (f) {
+        return '<li class="pf-off"><span class="pf-lock">○</span>' + esc(f) + "</li>";
+      })
+      .join("");
+
+    return (
+      '<button type="button" class="plan-card plan-btn' +
+      (code === "business" ? " plan-card-featured" : "") +
+      (code === "professional" ? " plan-card-hot" : "") +
+      '" data-plan="' +
+      esc(code) +
+      '" data-selectable="' +
+      (meta.selectable ? "1" : "0") +
+      '">' +
+      '<div class="plan-card-top">' +
+      '<span class="plan-badge">' +
+      esc(meta.badge) +
+      "</span>" +
+      "<h3>" +
+      esc(plan.name || code) +
+      "</h3>" +
+      '<p class="plan-headline">' +
+      esc(meta.headline) +
+      "</p>" +
+      '<div class="plan-price-row"><span class="plan-price">' +
+      priceLabel +
+      "</span>" +
+      (monthly > 0 ? '<span class="plan-period">/ month</span>' : "") +
+      "</div>" +
+      '<p class="plan-hook">' +
+      esc(meta.hook) +
+      "</p>" +
+      "</div>" +
+      '<ul class="plan-features">' +
+      feats +
+      locked +
+      "</ul>" +
+      '<span class="plan-card-cta">' +
+      esc(meta.cta) +
+      "</span>" +
+      "</button>"
+    );
+  }
+
   async function loadPlans() {
     try {
       const data = await api("/business/plans");
       const plans = data.plans || [];
       if ($("planGrid")) {
-        $("planGrid").innerHTML = plans.length
-          ? plans.map((plan) => {
-              const monthly = Number(plan.price_monthly_kobo || 0) / 100;
-              const featured = plan.code === "business" || plan.code === "professional";
-              const price =
-                plan.code === "enterprise"
-                  ? "Custom"
-                  : monthly === 0
-                  ? "Free"
-                  : "₦" + monthly.toLocaleString();
-              const selectable = plan.code !== "starter" && plan.code !== "enterprise";
-              return (
-                '<button type="button" class="plan plan-btn' + (featured ? " featured" : "") + '"' +
-                ' data-plan="' + esc(plan.code) + '"' +
-                (selectable ? "" : " disabled") +
-                ">" +
-                "<strong>" + esc(plan.name) + "</strong>" +
-                '<div class="price">' + price +
-                (monthly ? '<span style="font-size:0.8rem;font-weight:600"> / mo</span>' : "") +
-                "</div>" +
-                '<p class="muted">' + esc(plan.description || "") + "</p>" +
-                '<p class="muted">Max products: <strong>' + esc(plan.max_products) + "</strong></p>" +
-                (selectable
-                  ? '<span class="plan-cta">Tap to select</span>'
-                  : '<span class="plan-cta muted">' + (plan.code === "starter" ? "Included free" : "Contact TrueMark") + "</span>") +
-                "</button>"
-              );
-            }).join("")
-          : '<p class="msg">No plans available.</p>';
+        if (!plans.length) {
+          $("planGrid").innerHTML = '<p class="msg">No plans available.</p>';
+          return;
+        }
+        // Prefer known order
+        const order = ["starter", "professional", "business", "enterprise"];
+        const sorted = plans.slice().sort(function (a, b) {
+          return order.indexOf(a.code) - order.indexOf(b.code);
+        });
+        $("planGrid").innerHTML = sorted.map(function (plan) {
+          return planFeatureHtml(plan.code, plan);
+        }).join("");
 
-        $("planGrid").querySelectorAll(".plan-btn[data-plan]").forEach((btn) => {
-          if (btn.disabled) return;
-          btn.onclick = () => {
+        $("planGrid").querySelectorAll(".plan-btn[data-plan]").forEach(function (btn) {
+          btn.onclick = function () {
             const code = btn.getAttribute("data-plan");
+            const selectable = btn.getAttribute("data-selectable") === "1";
+            $("planGrid").querySelectorAll(".plan-btn").forEach(function (b) {
+              b.classList.remove("selected");
+            });
+            btn.classList.add("selected");
+            const label = $("selectedPlanLabel");
+            if (label) {
+              label.textContent = selectable
+                ? "Selected: " + code + " — continue to payment below"
+                : code === "starter"
+                ? "Starter is free — upgrade when you need analytics or pack codes"
+                : "Enterprise is custom — email successfulutomi@gmail.com";
+            }
             const sel = $("planSelect");
-            if (sel) {
-              // ensure option exists
-              let opt = [...sel.options].find((o) => o.value === code);
+            if (sel && selectable) {
+              let opt = Array.prototype.find.call(sel.options, function (o) {
+                return o.value === code;
+              });
               if (!opt) {
                 opt = document.createElement("option");
                 opt.value = code;
@@ -1081,10 +1361,10 @@
               }
               sel.value = code;
             }
-            $("planGrid").querySelectorAll(".plan-btn").forEach((b) => b.classList.remove("selected"));
-            btn.classList.add("selected");
-            const label = $("selectedPlanLabel");
-            if (label) label.textContent = "Selected plan: " + code;
+            if (code === "enterprise") {
+              window.location.href =
+                "mailto:successfulutomi@gmail.com?subject=TrueMark%20Enterprise%20plan";
+            }
           };
         });
       }
