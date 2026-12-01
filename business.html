@@ -681,6 +681,108 @@
       box-shadow: 0 8px 18px rgba(11, 110, 79, 0.25);
     }
 
+  
+    .plan-card {
+      cursor: default;
+    }
+    .plan-card-cta,
+    .plan-select-btn {
+      display: block;
+      width: calc(100% - 32px);
+      margin: 4px 16px 16px;
+      text-align: center;
+      padding: 12px 14px;
+      border: none;
+      border-radius: 12px;
+      background: #0b6e4f;
+      color: #fff;
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(11, 110, 79, 0.2);
+    }
+    .plan-card-cta:active,
+    .plan-select-btn:active {
+      transform: scale(0.98);
+    }
+    .plan-card[data-selectable="0"] .plan-card-cta,
+    .plan-card[data-selectable="0"] .plan-select-btn {
+      background: #e8f0ec;
+      color: #5f7268;
+      box-shadow: none;
+    }
+    .plan-card-featured .plan-card-cta,
+    .plan-card-featured .plan-select-btn {
+      background: linear-gradient(135deg, #0b6e4f, #12a06c);
+    }
+    .overview-panel {
+      margin-top: 4px;
+    }
+    .overview-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .overview-kicker {
+      margin: 0 0 4px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #6a7f74;
+    }
+    .overview-name {
+      margin: 0;
+      font-size: 1.15rem;
+      color: #102820;
+      line-height: 1.25;
+    }
+    .overview-trading {
+      margin: 4px 0 0;
+      font-size: 0.85rem;
+      color: #5f7268;
+    }
+    .overview-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .overview-cell {
+      background: #f4faf7;
+      border: 1px solid #e0eee7;
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .overview-cell span {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: #6a7f74;
+      margin-bottom: 4px;
+    }
+    .overview-cell strong {
+      font-size: 0.88rem;
+      color: #102820;
+      word-break: break-word;
+    }
+    .overview-cell strong.ok { color: #0b6e4f; }
+    .overview-cell strong.off { color: #8a5a00; }
+    .overview-note {
+      margin: 12px 0 0;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #fff8eb;
+      border: 1px solid #f0d9a8;
+      font-size: 0.8rem;
+      color: #6a4a10;
+      line-height: 1.4;
+    }
+
   </style>
 </head>
 <body>
@@ -1115,14 +1217,38 @@
 
       if ($("dashDetail")) {
         $("dashDetail").innerHTML =
-          '<p><span class="' + statusClass(biz.status) + '">' + esc(biz.status || "pending") + "</span></p>" +
-          '<p style="margin:10px 0 4px;font-weight:800">' + esc(biz.legal_name) + "</p>" +
-          '<p class="msg">' + esc(biz.trading_name || "") + "</p>" +
-          '<p class="msg">Email: ' + esc(biz.email) + "</p>" +
-          '<p class="msg">Phone: ' + esc(biz.phone || "—") + "</p>" +
-          '<p class="msg">CAC: ' + esc(biz.registration_number || "—") + "</p>" +
-          '<p class="msg">Plan: <strong>' + esc(biz.plan_code || "starter") + "</strong></p>" +
-          '<p class="msg">Subscription live: <strong>' + (subLive ? "yes" : "no") + "</strong></p>";
+          '<div class="overview-panel">' +
+          '<div class="overview-head">' +
+          '<div>' +
+          '<p class="overview-kicker">Registered company</p>' +
+          '<h3 class="overview-name">' + esc(biz.legal_name || "Company") + "</h3>" +
+          (biz.trading_name
+            ? '<p class="overview-trading">' + esc(biz.trading_name) + "</p>"
+            : "") +
+          "</div>" +
+          '<span class="' + statusClass(biz.status) + '">' + esc(biz.status || "pending") + "</span>" +
+          "</div>" +
+          '<div class="overview-grid">' +
+          '<div class="overview-cell"><span>Email</span><strong>' + esc(biz.email || "—") + "</strong></div>" +
+          '<div class="overview-cell"><span>Phone</span><strong>' + esc(biz.phone || "—") + "</strong></div>" +
+          '<div class="overview-cell"><span>CAC / Reg</span><strong>' + esc(biz.registration_number || "—") + "</strong></div>" +
+          '<div class="overview-cell"><span>Plan</span><strong>' + esc(biz.plan_code || "starter") + "</strong></div>" +
+          '<div class="overview-cell"><span>Subscription</span><strong class="' +
+          (subLive ? "ok" : "off") +
+          '">' +
+          (subLive ? "Live" : "Not active") +
+          "</strong></div>" +
+          '<div class="overview-cell"><span>Products</span><strong>' +
+          esc(String(products.length)) +
+          (plan ? " / " + esc(String(plan.max_products)) : "") +
+          "</strong></div>" +
+          "</div>" +
+          (String(biz.status).toLowerCase() === "pending"
+            ? '<p class="overview-note">Your application is pending TrueMark admin approval. Paid features unlock after approval and successful payment.</p>'
+            : String(biz.status).toLowerCase() === "approved"
+            ? '<p class="overview-note">Company approved. Add products below and upgrade if you need analytics or pack codes.</p>'
+            : "") +
+          "</div>";
       }
 
       if ($("productList")) {
