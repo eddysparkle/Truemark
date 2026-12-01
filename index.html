@@ -10,7 +10,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <link rel="manifest" href="manifest.json">
+  <link rel="manifest" href="manifest.json?v=xmas1">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=xmas1">
+  <link rel="apple-touch-icon" href="icon-512.png?v=xmas1">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="TrueMark">
   <meta property="og:title" content="TrueMark — Scan Before You Buy">
@@ -27,8 +29,8 @@
 <body>
   <div id="appSplash" class="app-splash" aria-hidden="false">
     <div class="splash-inner">
-      <div class="splash-logo" aria-hidden="true">
-        <span class="splash-mark">✓</span>
+      <div class="splash-logo splash-logo-img" aria-hidden="true">
+        <img src="icon-512.png?v=xmas1" alt="" width="72" height="72">
       </div>
       <p class="splash-name">True<span>Mark</span></p>
       <p class="splash-tag">Scan before you buy</p>
@@ -45,11 +47,8 @@
       </button>
     </div>
     <a href="#home" class="brand" aria-label="TrueMark home">
-      <span class="brand-icon brand-icon-premium" aria-hidden="true">
-        <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
-          <circle cx="16" cy="16" r="15" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.35"/>
-          <path d="M9 16.5l4.2 4.2L23 11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+      <span class="brand-icon brand-icon-img" aria-hidden="true">
+        <img src="icon-192.png?v=xmas1" alt="" width="34" height="34">
       </span>
       <span class="brand-text">True<span>Mark</span></span>
     </a>
@@ -62,7 +61,7 @@
   <aside class="side-drawer" id="sideDrawer" aria-hidden="true" role="dialog" aria-label="TrueMark menu">
     <div class="drawer-head">
       <div class="drawer-brand">
-        <span class="brand-icon">✓</span>
+        <span class="brand-icon brand-icon-img"><img src="icon-192.png?v=xmas1" alt="" width="28" height="28"></span>
         <div>
           <strong>TrueMark</strong>
           <small>Scan before you buy</small>
