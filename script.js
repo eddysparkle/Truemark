@@ -394,11 +394,13 @@
       '<div class="auth-card">' +
       '<p class="auth-card-title">Finish verification on official channels</p>' +
       '<p class="auth-card-lead">Compare the pack with this record, then use the official links below.</p>' +
-      '<p class="verify-cta">Click here to verify on official portals <span class="verify-arrow">↓</span></p>' +
+      '<p class="verify-cta">Tap a button below to open official checks <span class="verify-arrow">↓</span></p>' +
       '<div class="auth-actions official-verify-actions">' +
-      '<a class="scan-again-button" href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">Open NAPAMS →</a>' +
-      '<a class="scan-again-button" href="https://greenbook.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">Open Greenbook →</a>' +
+      '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://registration.nafdac.gov.ng/">Open NAPAMS →</button>' +
+      '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://www.nafdac.gov.ng/">Open NAFDAC website →</button>' +
+      '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts">Open FDA safety alerts →</button>' +
       "</div>" +
+      '<p class="buy-note">Greenbook may show a certificate warning in some browsers. Prefer NAPAMS or nafdac.gov.ng when that happens.</p>' +
       '<ul class="auth-steps compact-steps">' +
       "<li>Match name, brand and strength on the pack</li>" +
       "<li>If the pack has a MAS scratch code, use the official SMS on the pack</li>" +
@@ -1027,6 +1029,69 @@
           if ($("reportStatus")) {
             $("reportStatus").textContent = err.message || "Submit failed";
           }
+        }
+      });
+    }
+
+    
+    /* NAFDAC official link openers (works inside scanner modal) */
+    document.addEventListener("click", function (ev) {
+      const btn = ev.target && ev.target.closest ? ev.target.closest(".nafdac-open-btn") : null;
+      if (!btn) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const url = btn.getAttribute("data-url");
+      if (url) window.open(url, "_blank", "noopener,noreferrer");
+    });
+
+    function runManualNafdacCheck() {
+      const input = $("manualNafdacInput");
+      const value = input ? input.value.trim() : "";
+      if (!value) {
+        showToast("Enter a NAFDAC number first");
+        return;
+      }
+      openScanner();
+      const scanResult = $("scanResult");
+      if (!scanResult) return;
+      scanResult.hidden = false;
+      scanResult.innerHTML =
+        "<h3>NAFDAC number ready</h3>" +
+        '<p style="font-size:1.2rem;font-weight:800">' + escapeHTML(value) + "</p>" +
+        '<p class="auth-card-lead">TrueMark cannot log into NAFDAC for you. Open the official portal and search this number there.</p>' +
+        '<p class="verify-cta">Tap to open official check <span class="verify-arrow">↓</span></p>' +
+        '<div class="auth-actions official-verify-actions">' +
+        '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://registration.nafdac.gov.ng/">Open NAPAMS →</button>' +
+        '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://www.nafdac.gov.ng/">Open NAFDAC website →</button>' +
+        "</div>" +
+        '<button type="button" class="chip-btn" id="copyNafdacReady">Copy number</button>' +
+        '<button id="scanAgain" class="scan-again-button" type="button">Done</button>';
+      addScanAgainButton();
+      const copyBtn = $("copyNafdacReady");
+      if (copyBtn) {
+        copyBtn.onclick = async function () {
+          try {
+            await navigator.clipboard.writeText(value);
+            showToast("NAFDAC number copied");
+          } catch (e) {
+            showToast("Copy failed — long-press the number");
+          }
+        };
+      }
+      saveScan(value, "NAFDAC number ready to check", "TrueMark NAFDAC");
+      if ($("scannerStatus")) {
+        $("scannerStatus").textContent = "Open NAPAMS to complete the official check.";
+      }
+    }
+
+    if ($("manualNafdacBtn")) {
+      $("manualNafdacBtn").addEventListener("click", runManualNafdacCheck);
+    }
+    if ($("manualNafdacInput")) {
+      $("manualNafdacInput").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          runManualNafdacCheck();
         }
       });
     }
