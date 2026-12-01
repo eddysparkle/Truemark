@@ -3287,3 +3287,22 @@ button.profile-icon:active {
   height: 28px;
   border-radius: 8px;
 }
+
+/* logo force visible */
+.brand-icon-img,
+.splash-logo-img {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.brand-icon-img img,
+.splash-logo-img img {
+  opacity: 1 !important;
+  display: block !important;
+  max-width: 100%;
+  height: auto;
+}
+.official-verify-actions .scan-again-button {
+  width: 100%;
+  border: none;
+  cursor: pointer;
+}
