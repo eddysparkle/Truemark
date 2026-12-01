@@ -1,29 +1,32 @@
 {
+  "id": "/",
   "name": "TrueMark",
   "short_name": "TrueMark",
-  "description": "Scan before you buy. Check product information and NAFDAC registration guidance.",
-  "start_url": "./index.html",
+  "description": "Scan before you buy. TrueMark helps you check product information, barcodes, labels, and official safety links including NAFDAC and FDA guidance.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "portrait-primary",
   "background_color": "#ffffff",
   "theme_color": "#087a50",
   "categories": ["shopping", "utilities", "health"],
   "icons": [
     {
-      "src": "icon-192.png?v=xmas-official",
+      "src": "https://eddysparkle.github.io/Truemark/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icon-512.png?v=xmas-official",
+      "src": "https://eddysparkle.github.io/Truemark/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icon-512.png?v=xmas-official",
+      "src": "https://eddysparkle.github.io/Truemark/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
