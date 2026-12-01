@@ -728,14 +728,16 @@
     if (!panel) return;
 
     // Toggle if already open with content
-    if (!panel.hidden && panel.dataset.loaded === "1") {
+    if (!panel.hidden && panel.classList.contains("is-open") && panel.dataset.loaded === "1") {
+      panel.classList.remove("is-open");
       panel.hidden = true;
       panel.dataset.loaded = "0";
       return;
     }
 
     panel.hidden = false;
-    panel.innerHTML = '<p class="buy-note">Loading safety resources…</p>';
+    panel.classList.add("is-open");
+    panel.innerHTML = '<div class="alerts-shell open"><p class="buy-note" style="color:#cfe8dc">Loading safety resources…</p></div>';
 
     const fallbackHtml =
       '<div class="alerts-shell open">' +
@@ -785,7 +787,13 @@
       panel.innerHTML = fallbackHtml;
     }
     panel.dataset.loaded = "1";
-    panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    panel.classList.add("is-open");
+    panel.hidden = false;
+    // Force paint for animated panel
+    requestAnimationFrame(function () {
+      panel.classList.add("is-open");
+      panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
   }
 
   /* ---------- Collect result lines for share ---------- */
