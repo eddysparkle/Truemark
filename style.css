@@ -3190,3 +3190,47 @@ button.profile-icon:active {
   text-align: center;
   text-decoration: none;
 }
+
+.alerts-panel {
+  margin: 10px 0 20px;
+  display: block;
+}
+.alerts-shell.open { display: block; }
+.alerts-heading {
+  margin: 0 0 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #5f7268;
+}
+.alert-link-card {
+  display: block;
+  padding: 12px 14px;
+  margin: 0 0 8px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid #d7ebe2;
+  text-decoration: none;
+  color: inherit;
+  box-shadow: 0 4px 14px rgba(11,110,79,0.05);
+}
+.alert-link-card strong {
+  display: block;
+  color: #0b6e4f;
+  font-size: 0.92rem;
+}
+.alert-link-card span {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.78rem;
+  color: #5f7268;
+  line-height: 1.35;
+}
+.alert-item {
+  padding: 12px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  background: #f7fbf9;
+  border: 1px solid #e0eee7;
+}
