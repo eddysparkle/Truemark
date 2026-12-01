@@ -726,37 +726,66 @@
   async function loadSafetyAlerts() {
     const panel = $("alertsPanel");
     if (!panel) return;
+
+    // Toggle if already open with content
+    if (!panel.hidden && panel.dataset.loaded === "1") {
+      panel.hidden = true;
+      panel.dataset.loaded = "0";
+      return;
+    }
+
     panel.hidden = false;
-    panel.innerHTML = "<p class=\"buy-note\">Loading safety updates…</p>";
+    panel.innerHTML = '<p class="buy-note">Loading safety resources…</p>';
+
+    const fallbackHtml =
+      '<div class="alerts-shell open">' +
+      '<p class="alerts-heading">Official safety resources</p>' +
+      '<a class="alert-link-card" href="https://www.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">' +
+      "<strong>NAFDAC (Nigeria)</strong><span>Product registration, recalls and public alerts →</span></a>" +
+      '<a class="alert-link-card" href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">' +
+      "<strong>NAPAMS</strong><span>Verify NAFDAC registration numbers →</span></a>" +
+      '<a class="alert-link-card" href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noopener noreferrer">' +
+      "<strong>US FDA</strong><span>Recalls, market withdrawals and safety alerts →</span></a>" +
+      '<a class="alert-link-card" href="https://www.fda.gov/drugs/drug-safety-and-availability" target="_blank" rel="noopener noreferrer">' +
+      "<strong>FDA Drug Safety</strong><span>Drug safety communications →</span></a>" +
+      '<a class="alert-link-card" href="https://www.gov.uk/drug-device-alerts" target="_blank" rel="noopener noreferrer">' +
+      "<strong>UK MHRA</strong><span>Drug and device alerts →</span></a>" +
+      '<a class="alert-link-card" href="https://www.who.int/teams/regulation-prequalification/incidents-and-SF" target="_blank" rel="noopener noreferrer">' +
+      "<strong>WHO</strong><span>Substandard and falsified medical products →</span></a>" +
+      "</div>";
+
     try {
       const res = await fetch(API_BASE + "/alerts/safety");
       const data = await res.json().catch(function () {
         return {};
       });
       const items = data.alerts || [];
-      if (!items.length) {
+      if (items.length) {
         panel.innerHTML =
-          '<p class="buy-note">No live feed items. Use official channels:</p>' +
-          '<p><a href="https://www.nafdac.gov.ng/" target="_blank" rel="noopener">NAFDAC</a> · ' +
-          '<a href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noopener">FDA recalls</a></p>';
-        return;
+          '<div class="alerts-shell open"><p class="alerts-heading">Latest notices</p>' +
+          items
+            .slice(0, 6)
+            .map(function (a) {
+              return (
+                '<article class="alert-item"><strong>' +
+                escapeHTML(a.title || "Alert") +
+                "</strong><p>" +
+                escapeHTML(a.summary || a.description || "") +
+                "</p></article>"
+              );
+            })
+            .join("") +
+          '<p class="alerts-heading" style="margin-top:14px">Official channels</p>' +
+          fallbackHtml.replace('<div class="alerts-shell open">', "").replace("</div>", "") +
+          "</div>";
+      } else {
+        panel.innerHTML = fallbackHtml;
       }
-      panel.innerHTML = items
-        .slice(0, 6)
-        .map(function (a) {
-          return (
-            "<article class=\"alert-item\"><strong>" +
-            escapeHTML(a.title || "Alert") +
-            "</strong><p>" +
-            escapeHTML(a.summary || "") +
-            "</p></article>"
-          );
-        })
-        .join("");
     } catch (e) {
-      panel.innerHTML =
-        '<p class="buy-note">Could not load alerts. Try NAFDAC or FDA websites.</p>';
+      panel.innerHTML = fallbackHtml;
     }
+    panel.dataset.loaded = "1";
+    panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   /* ---------- Collect result lines for share ---------- */
@@ -861,8 +890,25 @@
 
     if ($("alerts")) {
       $("alerts").style.cursor = "pointer";
-      $("alerts").addEventListener("click", loadSafetyAlerts);
+      $("alerts").addEventListener("click", function (e) {
+        e.preventDefault();
+        loadSafetyAlerts();
+      });
+      $("alerts").addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          loadSafetyAlerts();
+        }
+      });
     }
+    document.querySelectorAll('.nav-item[data-target="alerts"]').forEach(function (btn) {
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        const section = $("alerts");
+        if (section) section.scrollIntoView({ behavior: "smooth" });
+        loadSafetyAlerts();
+      });
+    });
 
     /* delegated actions */
     document.addEventListener("click", function (ev) {
