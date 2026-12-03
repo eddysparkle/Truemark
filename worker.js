@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '8.4.0';
+const VERSION = '8.5.0';
 const DEFAULT_ORIGIN = 'https://eddysparkle.github.io';
 const AI_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
 const MAX_JSON_BYTES = 1_000_000;
@@ -2585,6 +2585,154 @@ function subscriptionIsLive(sub) {
   return false;
 }
 
+/** Canonical feature sets — must match Business plan cards */
+const PLAN_ENTITLEMENTS = {
+  starter: {
+    max_products: 5,
+    max_auth_codes_month: 0,
+    features: {
+      company_profile: true,
+      product_listings: true,
+      bulk_upload: true,
+      auth_codes: false,
+      scan_analytics: false,
+      report_notifications: false,
+      geo_analytics: false,
+      duplicate_alerts: false,
+      counterfeit_inbox: false,
+      api_access: false,
+      priority_support: false
+    }
+  },
+  professional: {
+    max_products: 50,
+    max_auth_codes_month: 500,
+    features: {
+      company_profile: true,
+      product_listings: true,
+      bulk_upload: true,
+      auth_codes: true,
+      scan_analytics: true,
+      report_notifications: true,
+      geo_analytics: false,
+      duplicate_alerts: false,
+      counterfeit_inbox: false,
+      api_access: false,
+      priority_support: false
+    }
+  },
+  business: {
+    max_products: 200,
+    max_auth_codes_month: 5000,
+    features: {
+      company_profile: true,
+      product_listings: true,
+      bulk_upload: true,
+      auth_codes: true,
+      scan_analytics: true,
+      report_notifications: true,
+      geo_analytics: true,
+      duplicate_alerts: true,
+      counterfeit_inbox: true,
+      api_access: false,
+      priority_support: true
+    }
+  },
+  enterprise: {
+    max_products: 999999,
+    max_auth_codes_month: 999999,
+    features: {
+      company_profile: true,
+      product_listings: true,
+      bulk_upload: true,
+      auth_codes: true,
+      scan_analytics: true,
+      report_notifications: true,
+      geo_analytics: true,
+      duplicate_alerts: true,
+      counterfeit_inbox: true,
+      api_access: true,
+      priority_support: true
+    }
+  }
+};
+
+/**
+ * Paid plan on the business row only counts if subscription is live.
+ * Expired paid subscriptions fall back to starter entitlements.
+ */
+function resolveEntitlements(business, planRow, sub) {
+  const storedCode = String(business?.plan_code || 'starter').toLowerCase();
+  const live = subscriptionIsLive(sub);
+  const paid = ['professional', 'business', 'enterprise'];
+  const effectiveCode =
+    paid.includes(storedCode) && !live ? 'starter' : storedCode || 'starter';
+
+  const defaults = PLAN_ENTITLEMENTS[effectiveCode] || PLAN_ENTITLEMENTS.starter;
+  const max_products = Math.max(
+    0,
+    Number(planRow?.max_products != null && effectiveCode === storedCode
+      ? planRow.max_products
+      : defaults.max_products)
+  );
+  const max_auth_codes_month = Math.max(
+    0,
+    Number(
+      planRow?.max_auth_codes_month != null && effectiveCode === storedCode && live
+        ? planRow.max_auth_codes_month
+        : defaults.max_auth_codes_month
+    )
+  );
+
+  // If paid plan expired, force starter auth limit 0
+  const features = { ...(defaults.features || {}) };
+  if (!live && paid.includes(storedCode)) {
+    features.auth_codes = false;
+    features.scan_analytics = false;
+    features.report_notifications = false;
+    features.geo_analytics = false;
+    features.duplicate_alerts = false;
+    features.counterfeit_inbox = false;
+    features.api_access = false;
+  }
+
+  return {
+    stored_plan_code: storedCode,
+    effective_plan_code: effectiveCode,
+    subscription_live: live,
+    max_products: effectiveCode === 'starter' ? (Number(planRow?.max_products) || defaults.max_products || 5) : max_products,
+    max_auth_codes_month: live || effectiveCode === 'starter' ? max_auth_codes_month : 0,
+    features,
+    message: !live && paid.includes(storedCode)
+      ? 'Paid subscription is not active. Entitlements temporarily limited to Starter until payment is renewed.'
+      : null
+  };
+}
+
+async function countActiveProducts(db, businessId) {
+  const row = await db
+    .prepare(
+      "SELECT COUNT(*) AS c FROM business_products WHERE business_id = ? AND status = 'active'"
+    )
+    .bind(businessId)
+    .first();
+  return Number(row?.c || 0);
+}
+
+async function countAuthCodesThisMonth(db, businessId) {
+  // ISO timestamps compare lexicographically
+  const start = new Date();
+  start.setUTCDate(1);
+  start.setUTCHours(0, 0, 0, 0);
+  const row = await db
+    .prepare(
+      'SELECT COUNT(*) AS c FROM business_auth_codes WHERE business_id = ? AND created_at >= ?'
+    )
+    .bind(businessId, start.toISOString())
+    .first();
+  return Number(row?.c || 0);
+}
+
 async function listPlansRoute(env) {
   const db = requireDatabase(env);
   await ensureBusinessTables(db);
@@ -2662,13 +2810,32 @@ async function myBusinessRoute(request, env) {
     "SELECT * FROM business_products WHERE business_id = ? AND status != 'removed' ORDER BY updated_at DESC LIMIT 100"
   ).bind(business.id).all();
 
+  const entitlements = resolveEntitlements(business, plan, sub);
+  // Prefer plan row limits when subscription live and plan matches
+  if (plan && entitlements.subscription_live && entitlements.effective_plan_code === String(business.plan_code || '').toLowerCase()) {
+    if (plan.max_products != null) entitlements.max_products = Number(plan.max_products);
+    if (plan.max_auth_codes_month != null) entitlements.max_auth_codes_month = Number(plan.max_auth_codes_month);
+  }
+  const products_used = await countActiveProducts(db, business.id);
+  const auth_codes_used_month = await countAuthCodesThisMonth(db, business.id);
+
   return jsonResponse({
     success: true,
     business,
     subscription: sub || null,
-    subscription_live: subscriptionIsLive(sub),
+    subscription_live: entitlements.subscription_live,
     plan,
     products: products || [],
+    entitlements: {
+      ...entitlements,
+      products_used,
+      products_remaining: Math.max(0, entitlements.max_products - products_used),
+      auth_codes_used_month,
+      auth_codes_remaining_month: Math.max(
+        0,
+        entitlements.max_auth_codes_month - auth_codes_used_month
+      )
+    },
     trust_rules: {
       paid_does_not_mean_authenticated: true,
       paid_cannot_suppress_reports: true,
@@ -2695,15 +2862,28 @@ async function addBusinessProductRoute(request, env) {
     }, 403);
   }
 
+  const sub = await getActiveSubscription(db, business.id);
   const plan = await getPlan(db, business.plan_code || 'starter');
-  const maxProducts = plan ? Number(plan.max_products) : 5;
-  const countRow = await db.prepare(
-    "SELECT COUNT(*) AS c FROM business_products WHERE business_id = ? AND status = 'active'"
-  ).bind(business.id).first();
-  if (Number(countRow?.c || 0) >= maxProducts) {
+  const ent = resolveEntitlements(business, plan, sub);
+  if (plan && ent.subscription_live && ent.effective_plan_code === String(business.plan_code || '').toLowerCase()) {
+    if (plan.max_products != null) ent.max_products = Number(plan.max_products);
+  }
+  const used = await countActiveProducts(db, business.id);
+  if (used >= ent.max_products) {
     return jsonResponse({
       success: false,
-      error: `Plan limit reached (${maxProducts} products). Upgrade to add more.`
+      error:
+        'Plan limit reached (' +
+        ent.max_products +
+        ' products on ' +
+        ent.effective_plan_code +
+        '). Upgrade or remove a product.',
+      entitlements: {
+        effective_plan_code: ent.effective_plan_code,
+        products_used: used,
+        max_products: ent.max_products,
+        subscription_live: ent.subscription_live
+      }
     }, 403);
   }
 
@@ -2850,12 +3030,14 @@ async function bulkBusinessProductsRoute(request, env) {
   }
   const slice = items.slice(0, 50);
 
+  const sub = await getActiveSubscription(db, business.id);
   const plan = await getPlan(db, business.plan_code || 'starter');
-  const maxP = Number(plan?.max_products || 5);
-  const countRow = await db.prepare(
-    "SELECT COUNT(*) AS c FROM business_products WHERE business_id = ? AND status = 'active'"
-  ).bind(business.id).first();
-  let current = Number(countRow?.c || 0);
+  const ent = resolveEntitlements(business, plan, sub);
+  if (plan && ent.subscription_live && ent.effective_plan_code === String(business.plan_code || '').toLowerCase()) {
+    if (plan.max_products != null) ent.max_products = Number(plan.max_products);
+  }
+  const maxP = Number(ent.max_products || 5);
+  let current = await countActiveProducts(db, business.id);
 
   let added = 0;
   let skipped = 0;
@@ -3419,23 +3601,50 @@ async function issueAuthCodesRoute(request, env) {
   if (!business || business.status !== 'approved') {
     return jsonResponse({ success: false, error: 'Approved business required.' }, 403);
   }
+
   const sub = await getActiveSubscription(db, business.id);
   const plan = await getPlan(db, business.plan_code || 'starter');
-  const allowed =
-    subscriptionIsLive(sub) &&
-    plan &&
-    Number(plan.max_auth_codes_month) > 0 &&
-    ['business', 'enterprise', 'professional'].includes(business.plan_code);
-  // Professional gets limited codes; starter none
-  if (!allowed && !(plan && Number(plan.max_auth_codes_month) > 0 && subscriptionIsLive(sub))) {
+  const ent = resolveEntitlements(business, plan, sub);
+  if (plan && ent.subscription_live && ent.effective_plan_code === String(business.plan_code || '').toLowerCase()) {
+    if (plan.max_auth_codes_month != null) {
+      ent.max_auth_codes_month = Number(plan.max_auth_codes_month);
+    }
+  }
+
+  if (!ent.features.auth_codes || Number(ent.max_auth_codes_month) <= 0) {
     return jsonResponse({
       success: false,
-      error: 'Auth codes require an active plan with auth capacity (Business or higher recommended).'
+      error:
+        'Authentication codes require an active paid plan with code capacity (Professional, Business, or Enterprise).',
+      entitlements: {
+        effective_plan_code: ent.effective_plan_code,
+        subscription_live: ent.subscription_live,
+        max_auth_codes_month: ent.max_auth_codes_month
+      }
     }, 403);
   }
 
+  const used = await countAuthCodesThisMonth(db, business.id);
   const body = await readJson(request);
-  const count = Math.min(Math.max(Number(body.count) || 1, 1), 100);
+  const requested = Math.min(Math.max(Number(body.count) || 1, 1), 100);
+  const remaining = Math.max(0, Number(ent.max_auth_codes_month) - used);
+  if (remaining <= 0) {
+    return jsonResponse({
+      success: false,
+      error:
+        'Monthly auth code limit reached (' +
+        ent.max_auth_codes_month +
+        ' on ' +
+        ent.effective_plan_code +
+        '). Upgrade or wait until next month.',
+      entitlements: {
+        auth_codes_used_month: used,
+        max_auth_codes_month: ent.max_auth_codes_month,
+        effective_plan_code: ent.effective_plan_code
+      }
+    }, 403);
+  }
+  const count = Math.min(requested, remaining);
   const product_id = clean(body.product_id, 80);
   const created = [];
   const now = isoNow();
@@ -3462,6 +3671,15 @@ async function issueAuthCodesRoute(request, env) {
   return jsonResponse({
     success: true,
     codes: created,
+    entitlements: {
+      effective_plan_code: ent.effective_plan_code,
+      auth_codes_used_month: used + created.length,
+      max_auth_codes_month: ent.max_auth_codes_month,
+      auth_codes_remaining_month: Math.max(
+        0,
+        ent.max_auth_codes_month - used - created.length
+      )
+    },
     warning:
       'Store codes securely. TrueMark only stores hashes. Showing codes once. Unit authentication is only as strong as your packaging and distribution controls.'
   });
