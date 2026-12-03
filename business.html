@@ -783,6 +783,61 @@
       line-height: 1.4;
     }
 
+  
+    .entitlements-panel {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 14px;
+      background: #f3faf7;
+      border: 1px solid #d5ebe0;
+    }
+    .entitlements-panel h3 {
+      margin: 0 0 10px;
+      font-size: 0.95rem;
+      color: #102820;
+    }
+    .ent-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .ent-cell {
+      background: #fff;
+      border: 1px solid #e0eee7;
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .ent-cell span {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #6a7f74;
+      letter-spacing: 0.03em;
+    }
+    .ent-cell strong {
+      font-size: 0.95rem;
+      color: #0b6e4f;
+    }
+    .ent-note {
+      margin: 10px 0 0;
+      font-size: 0.78rem;
+      color: #6a4a10;
+      line-height: 1.4;
+    }
+    .ent-features {
+      margin: 10px 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 4px;
+    }
+    .ent-features li {
+      font-size: 0.78rem;
+      color: #24352e;
+    }
+    .ent-features .on { color: #0b6e4f; font-weight: 700; }
+    .ent-features .off { color: #9aa8a1; }
   </style>
 </head>
 <body>
@@ -893,6 +948,7 @@
         <h2>Company overview</h2>
         <p class="hint">Live summary of your manufacturer profile.</p>
         <div id="dashDetail"><p class="msg">Sign in to load your business.</p></div>
+        <div id="entitlementsPanel" class="entitlements-panel" hidden></div>
       </div>
     </div>
 
@@ -1166,6 +1222,68 @@
       const plan = data.plan;
       const products = data.products || [];
       const subLive = !!data.subscription_live;
+
+      const ent = data.entitlements || null;
+      const ep = $("entitlementsPanel");
+      if (ep && ent) {
+        ep.hidden = false;
+        const feats = ent.features || {};
+        const featLines = [
+          ["Product listings", feats.product_listings],
+          ["Bulk upload", feats.bulk_upload],
+          ["Auth codes", feats.auth_codes],
+          ["Scan analytics", feats.scan_analytics],
+          ["Report notifications", feats.report_notifications],
+          ["Geo analytics", feats.geo_analytics],
+          ["Duplicate alerts", feats.duplicate_alerts],
+          ["API access", feats.api_access]
+        ]
+          .map(function (pair) {
+            return (
+              '<li class="' +
+              (pair[1] ? "on" : "off") +
+              '">' +
+              (pair[1] ? "✓ " : "○ ") +
+              pair[0] +
+              "</li>"
+            );
+          })
+          .join("");
+        ep.innerHTML =
+          "<h3>Your plan entitlements</h3>" +
+          '<div class="ent-grid">' +
+          '<div class="ent-cell"><span>Effective plan</span><strong>' +
+          esc(ent.effective_plan_code || "starter") +
+          "</strong></div>" +
+          '<div class="ent-cell"><span>Subscription</span><strong>' +
+          (ent.subscription_live ? "Live" : "Not active") +
+          "</strong></div>" +
+          '<div class="ent-cell"><span>Products</span><strong>' +
+          esc(String(ent.products_used || 0)) +
+          " / " +
+          esc(String(ent.max_products || 0)) +
+          "</strong></div>" +
+          '<div class="ent-cell"><span>Auth codes (this month)</span><strong>' +
+          esc(String(ent.auth_codes_used_month || 0)) +
+          " / " +
+          esc(String(ent.max_auth_codes_month || 0)) +
+          "</strong></div>" +
+          "</div>" +
+          '<ul class="ent-features">' +
+          featLines +
+          "</ul>" +
+          (ent.message
+            ? '<p class="ent-note">' + esc(ent.message) + "</p>"
+            : '<p class="ent-note" style="color:#5f7268;background:transparent;border:none;padding:0">Limits are enforced by TrueMark. Paying never buys a favourable authenticity result.</p>');
+        if ($("statLimit")) {
+          $("statLimit").textContent =
+            String(ent.products_used || 0) + "/" + String(ent.max_products || 0);
+        }
+      } else if (ep) {
+        ep.hidden = true;
+        ep.innerHTML = "";
+      }
+
 
       const registerCard = $("registerCard");
 
