@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '8.5.0';
+const VERSION = '8.5.1';
 const DEFAULT_ORIGIN = 'https://eddysparkle.github.io';
 const AI_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
 const MAX_JSON_BYTES = 1_000_000;
@@ -773,6 +773,32 @@ function expandUpceToUpca(upce) {
   return null;
 }
 
+
+/** Reject identifiers that must never produce catalogue matches. */
+function isPlaceholderBarcode(digitsOrRaw) {
+  const digits = String(digitsOrRaw || '').replace(/\D/g, '');
+  if (!digits) return true;
+  // All zeros, all ones, etc.
+  if (/^0+$/.test(digits)) return true;
+  if (/^1+$/.test(digits)) return true;
+  if (/^9+$/.test(digits)) return true;
+  if (digits.length >= 8 && /^(.)\1+$/.test(digits)) return true;
+  // Classic test / sample patterns
+  const blocked = new Set([
+    '0000000000000',
+    '000000000000',
+    '00000000',
+    '1111111111111',
+    '1234567890123',
+    '0123456789012',
+    '9999999999999'
+  ]);
+  if (blocked.has(digits)) return true;
+  // 0000000000000-style after padding
+  if (digits.replace(/0/g, '').length === 0) return true;
+  return false;
+}
+
 function analyzeBarcode(raw) {
   const original = clean(raw, 80);
   const digits = original.replace(/\D/g, '');
@@ -1033,6 +1059,54 @@ async function verifyBarcode(barcodeValue, env) {
           'Rescan the barcode in good light',
           'Or photograph the product label for AI extraction',
           'Or search by product name'
+        ]
+      }
+    );
+  }
+
+  // Never look up placeholder / null GTINs (prevents false catalogue matches e.g. 0000000000000)
+  if (isPlaceholderBarcode(analysis.digits) || isPlaceholderBarcode(barcode)) {
+    return makeResult(
+      'needs_check',
+      'Invalid or placeholder barcode',
+      'This identifier is a placeholder or invalid test pattern and will not be looked up in product catalogues. It is not a product match and not proof of counterfeiting.',
+      [],
+      {
+        barcode_analysis: analysis,
+        rejected_reason: 'placeholder_or_null_gtin',
+        next_steps: [
+          'Scan the real barcode printed on the pack',
+          'Photograph the label if the barcode is damaged',
+          'Search by product name'
+        ],
+        evidence: {
+          what_was_checked: ['Barcode format', 'Placeholder detection'],
+          what_matched: [],
+          remains_unverified: ['Product identity']
+        }
+      }
+    );
+  }
+
+  // Prefer not to query noisy catalogues when check digit fails (except QR/URL)
+  if (
+    analysis.format !== 'QR_or_URL' &&
+    analysis.check_digit_ok === false &&
+    analysis.digits &&
+    analysis.digits.length >= 8
+  ) {
+    return makeResult(
+      'needs_check',
+      'Barcode check digit failed',
+      'The barcode numbers do not pass standard GTIN check-digit validation. Rescan carefully. No catalogue match is returned for invalid check digits.',
+      [],
+      {
+        barcode_analysis: analysis,
+        rejected_reason: 'check_digit_failed',
+        next_steps: [
+          'Rescan in better light',
+          'Type the digits manually only if clearly readable',
+          'Photograph the product label'
         ]
       }
     );
@@ -1575,6 +1649,144 @@ async function recognizeProduct(body, env) {
       detail: errorMessage(error)
     }, 502);
   }
+}
+
+
+/** Optional openFDA API key (env OPENFDA_API_KEY). Empty is valid — openFDA allows unauthenticated limited use. */
+function fdaApiKeyQuery(env) {
+  const key = clean((env && env.OPENFDA_API_KEY) || '', 120);
+  return key ? `&api_key=${encodeURIComponent(key)}` : '';
+}
+
+/**
+ * NAFDAC number handling — honest portal pathway.
+ * TrueMark does not claim live official registration records unless an authorised API is configured.
+ * Status values: PORTAL_ONLY | FORMAT_INVALID | UNVERIFIED | NOT_CONNECTED
+ */
+function normalizeNafdacNumber(raw) {
+  const s = clean(raw, 40).toUpperCase().replace(/\s+/g, '');
+  return s;
+}
+
+function isPlausibleNafdacFormat(value) {
+  const v = normalizeNafdacNumber(value);
+  if (!v || v.length < 4) return false;
+  // Common pack patterns e.g. 04-3294, A5-0739, 04-xxxx, A1-1234
+  if (/^[A-Z]?\d{1,3}-\d{2,6}$/.test(v)) return true;
+  if (/^[A-Z]\d-\d{3,6}$/.test(v)) return true;
+  if (/^\d{2,}-\d{2,}$/.test(v)) return true;
+  // Digits only long form
+  if (/^\d{5,12}$/.test(v)) return true;
+  return false;
+}
+
+async function verifyNAFDAC(body, env) {
+  const raw = body.nafdac_number || body.registration_number || body.number || body.code || '';
+  const number = normalizeNafdacNumber(raw);
+  if (!number) {
+    return makeResult(
+      'needs_check',
+      'NAFDAC number required',
+      'Enter the NAFDAC registration number printed on the pack.',
+      [],
+      {
+        verification_mode: 'PORTAL_ONLY',
+        regulatory_status: 'NOT_CONNECTED',
+        next_steps: [
+          'Find the NAFDAC number on the physical pack',
+          'Open NAPAMS or the official NAFDAC website and search there'
+        ]
+      }
+    );
+  }
+
+  if (!isPlausibleNafdacFormat(number)) {
+    return makeResult(
+      'needs_check',
+      'NAFDAC number format looks unusual',
+      'The value does not match common NAFDAC number patterns. Re-check the pack. This is not a registration decision.',
+      [],
+      {
+        nafdac_number: number,
+        verification_mode: 'FORMAT_INVALID',
+        regulatory_status: 'UNVERIFIED',
+        official_links: [
+          { name: 'NAPAMS', url: 'https://registration.nafdac.gov.ng/' },
+          { name: 'NAFDAC website', url: 'https://www.nafdac.gov.ng/' }
+        ]
+      }
+    );
+  }
+
+  // Optional future: env.NAFDAC_API_URL + NAFDAC_API_KEY for authorised retrieval
+  const apiUrl = clean((env && env.NAFDAC_API_URL) || '', 300);
+  const apiKey = clean((env && env.NAFDAC_API_KEY) || '', 200);
+  if (apiUrl && apiKey) {
+    try {
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({ nafdac_number: number })
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        if (data && data.record) {
+          return makeResult(
+            'registered',
+            'Regulatory record retrieved',
+            'An authorised NAFDAC data source returned a registration record. Confirm it matches the physical pack. This still does not prove the unit in hand is genuine.',
+            [sourceInfo('NAFDAC (authorised API)', apiUrl, 'official_regulator')],
+            {
+              nafdac_number: number,
+              verification_mode: 'AUTHORISED_API',
+              regulatory_status: 'RECORD_RETRIEVED',
+              record: data.record,
+              disclaimer_scope: 'Registration record retrieval is not unit authenticity verification.'
+            }
+          );
+        }
+      }
+    } catch (e) {
+      console.warn('NAFDAC authorised API failed:', errorMessage(e));
+    }
+  }
+
+  return makeResult(
+    'needs_check',
+    'Official NAFDAC portal check required',
+    'TrueMark cannot log into NAFDAC systems on your behalf. Use the official portals to search this number. A number on a pack is not the same as a confirmed registration match for this product.',
+    [
+      sourceInfo('NAPAMS', 'https://registration.nafdac.gov.ng/', 'official_portal'),
+      sourceInfo('NAFDAC', 'https://www.nafdac.gov.ng/', 'official_portal')
+    ],
+    {
+      nafdac_number: number,
+      verification_mode: 'PORTAL_ONLY',
+      regulatory_status: 'NOT_CONNECTED',
+      format_plausible: true,
+      official_links: [
+        { name: 'Open NAPAMS', url: 'https://registration.nafdac.gov.ng/' },
+        { name: 'Open NAFDAC website', url: 'https://www.nafdac.gov.ng/' }
+      ],
+      next_steps: [
+        'Copy the number and search it on NAPAMS',
+        'Compare product name, strength and manufacturer on the pack with any official listing',
+        'If the pack has a MAS scratch code, use the official SMS channel'
+      ],
+      evidence: {
+        what_was_checked: ['NAFDAC number format (heuristic)', 'Official portal availability'],
+        what_matched: ['Format appears plausible'],
+        remains_unverified: [
+          'Official registration status',
+          'Match of number to this exact product',
+          'Physical pack authenticity'
+        ]
+      }
+    }
+  );
 }
 
 async function lookupFdaRecalls(env, productTerm = '') {
@@ -4185,6 +4397,10 @@ async function handleRequest(request, env) {
   if (path === '/products/search' && method === 'GET') {
     return searchProductsRoute(url, env);
   }
+  // Alias: frontend historically called /search/products
+  if (path === '/search/products' && method === 'GET') {
+    return searchProductsRoute(url, env);
+  }
 
 if (path.startsWith('/products/barcode/') && method === 'GET') {
   const barcode = decodeURIComponent(
@@ -4236,6 +4452,10 @@ if (path.startsWith('/products/barcode/') && method === 'GET') {
   }
 
   if (path === '/alerts' && method === 'GET') {
+    return recallsRoute(url, env);
+  }
+  // Alias: frontend historically called /alerts/safety
+  if (path === '/alerts/safety' && method === 'GET') {
     return recallsRoute(url, env);
   }
 
