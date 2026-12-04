@@ -972,23 +972,26 @@ video {
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
-/* Elevated Scan control — primary action */
+/* Scan — same row as other tabs, stronger green chip only */
+.nav-item-scan {
+  color: var(--green);
+}
+
 .nav-item-scan .nav-icon-scan {
-  width: 48px;
-  height: 48px;
-  margin-top: -18px;
-  border-radius: 16px;
-  background: linear-gradient(145deg, #0a9a64 0%, #066b45 55%, #055a3a 100%);
-  color: #fff;
+  width: 42px;
+  height: 32px;
+  margin-top: 0;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #e8f7ef 0%, #d4efdf 100%);
+  color: var(--dark-green);
   box-shadow:
-    0 8px 20px rgba(8, 122, 80, 0.35),
-    0 1px 0 rgba(255, 255, 255, 0.25) inset,
-    0 0 0 3px rgba(255, 255, 255, 0.95);
+    0 2px 8px rgba(8, 122, 80, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .nav-item-scan .nav-icon-scan svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
 }
 
 .nav-item-scan small {
@@ -998,7 +1001,9 @@ video {
 
 .nav-item-scan.active .nav-icon-scan,
 .nav-item-scan:active .nav-icon-scan {
-  background: linear-gradient(145deg, #0cb072 0%, #087a50 100%);
+  background: linear-gradient(145deg, #0a9a64 0%, #066b45 100%);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(8, 122, 80, 0.28);
 }
 
 /* TABLETS AND DESKTOP */
