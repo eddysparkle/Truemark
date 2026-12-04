@@ -510,7 +510,7 @@
     }
     try {
       const res = await fetch(
-        API_BASE + "/search/products?q=" + encodeURIComponent(q) + "&limit=12"
+        API_BASE + "/products/search?q=" + encodeURIComponent(q) + "&limit=12"
       );
       const data = await res.json().catch(function () {
         return {};
@@ -759,7 +759,7 @@
       "</div>";
 
     try {
-      const res = await fetch(API_BASE + "/alerts/safety");
+      const res = await fetch(API_BASE + "/alerts");
       const data = await res.json().catch(function () {
         return {};
       });
