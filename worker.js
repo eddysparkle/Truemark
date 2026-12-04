@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '8.5.1';
+const VERSION = '8.6.0';
 const DEFAULT_ORIGIN = 'https://eddysparkle.github.io';
 const AI_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
 const MAX_JSON_BYTES = 1_000_000;
@@ -510,28 +510,88 @@ async function getProductByBarcode(db, barcode) {
   `).bind(barcode).first();
 }
 
-async function searchProducts(db, query, limit = 15) {
-  const term = normalize(query);
-  if (term.length < 2) return [];
+/** Common Nigerian / international search aliases → expand query tokens */
+const SEARCH_ALIASES = {
+  coke: 'coca cola',
+  cocacola: 'coca cola',
+  'coca-cola': 'coca cola',
+  lonart: 'lonart',
+  coartem: 'coartem',
+  paracetamol: 'paracetamol',
+  panadol: 'paracetamol',
+  minoxidil: 'minoxidil',
+  nixoderm: 'nixoderm',
+  purewater: 'water',
+  'sachet water': 'water',
+  indomie: 'indomie',
+  peakmilk: 'peak milk',
+  'peak milk': 'peak milk'
+};
 
-  const like = `%${term}%`;
+function expandSearchQuery(query) {
+  const n = normalize(query);
+  if (!n) return n;
+  const alias = SEARCH_ALIASES[n] || SEARCH_ALIASES[n.replace(/\s+/g, '')];
+  if (alias && alias !== n) return normalize(alias);
+  return n;
+}
+
+function scoreProductMatch(product, term, tokens) {
+  const name = normalize(product.name || product.normalized_name || '');
+  const brand = normalize(product.brand || '');
+  const mfr = normalize(product.manufacturer || '');
+  const cat = normalize(product.category || '');
+  let score = 0;
+  if (!term) return 0;
+  if (name === term) score += 100;
+  else if (name.startsWith(term)) score += 70;
+  else if (name.includes(term)) score += 50;
+  if (brand === term) score += 40;
+  else if (brand.includes(term) || term.includes(brand)) score += 25;
+  if (mfr.includes(term)) score += 15;
+  for (const t of tokens) {
+    if (t.length < 2) continue;
+    if (name.includes(t)) score += 12;
+    if (brand.includes(t)) score += 8;
+  }
+  // Prefer denser name overlap for multi-word queries
+  if (tokens.length >= 2) {
+    const hit = tokens.filter((t) => name.includes(t)).length;
+    score += hit * 10;
+    if (hit === tokens.length) score += 20;
+  }
+  // Prefer manufacturer_registered / priority seeds slightly for NG relevance
+  if (product.confidence === 'priority_seed') score += 5;
+  if (product.confidence === 'manufacturer_registered') score += 8;
+  if (/medicine|health|pharma|drug/i.test(cat) && /lonart|coartem|minoxidil|tablet|capsule/i.test(term)) {
+    score += 6;
+  }
+  return score;
+}
+
+async function searchProducts(db, query, limit = 15) {
+  const term = expandSearchQuery(query);
+  if (term.length < 2) return [];
+  const tokens = term.split(/\s+/).filter((t) => t.length >= 2);
+  const primary = tokens[0] || term;
+  const like = `%${primary}%`;
+  const likeFull = `%${term}%`;
+
   const result = await db.prepare(`
     SELECT p.*
     FROM products p
     WHERE p.normalized_name LIKE ?
+       OR p.normalized_name LIKE ?
        OR lower(COALESCE(p.brand, '')) LIKE ?
        OR lower(COALESCE(p.manufacturer, '')) LIKE ?
-    ORDER BY p.updated_at DESC
-    LIMIT ?
-  `).bind(like, like, like, limit).all();
+    LIMIT 80
+  `).bind(likeFull, like, like, like).all();
 
-  const rows = result.results || [];
-  if (rows.length >= limit) return rows;
+  let rows = result.results || [];
 
-  // Also surface approved manufacturer-registered products not yet mirrored
+  // Manufacturer catalogue
   try {
     await ensureBusinessTables(db);
-    const remaining = limit - rows.length;
     const biz = await db.prepare(`
       SELECT bp.id, bp.name, bp.brand, bp.category, bp.description, bp.image_url,
              bp.barcode, bp.nafdac_number, bp.record_type, b.legal_name AS manufacturer,
@@ -542,21 +602,20 @@ async function searchProducts(db, query, limit = 15) {
         AND b.status = 'approved'
         AND (
           lower(bp.name) LIKE ?
+          OR lower(bp.name) LIKE ?
           OR lower(COALESCE(bp.brand, '')) LIKE ?
           OR lower(COALESCE(b.legal_name, '')) LIKE ?
           OR lower(COALESCE(b.trading_name, '')) LIKE ?
           OR lower(COALESCE(bp.barcode, '')) LIKE ?
           OR lower(COALESCE(bp.nafdac_number, '')) LIKE ?
         )
-      ORDER BY bp.updated_at DESC
-      LIMIT ?
-    `).bind(like, like, like, like, like, like, remaining).all();
+      LIMIT 40
+    `).bind(likeFull, like, like, like, like, like, like).all();
 
-    const seen = new Set(rows.map((r) => normalize(r.name) + '|' + normalize(r.brand || '')));
+    const seen = new Set(rows.map((r) => String(r.id)));
     for (const bp of (biz.results || [])) {
-      const key = normalize(bp.name) + '|' + normalize(bp.brand || '');
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (seen.has(bp.id)) continue;
+      seen.add(bp.id);
       rows.push({
         id: bp.id,
         name: bp.name,
@@ -574,11 +633,19 @@ async function searchProducts(db, query, limit = 15) {
         source_label: 'Manufacturer registered'
       });
     }
-  } catch (_) {
-    // business tables may not exist yet
-  }
+  } catch (_) {}
 
-  return rows;
+  // Score and rank — drop weak fuzzy noise
+  const scored = rows
+    .map((p) => ({ p, score: scoreProductMatch(p, term, tokens) }))
+    .filter((x) => x.score >= 20)
+    .sort((a, b) => b.score - a.score);
+
+  return scored.slice(0, limit).map((x) => ({
+    ...x.p,
+    match_score: x.score,
+    match_tier: x.score >= 90 ? 'exact' : x.score >= 55 ? 'strong' : 'possible'
+  }));
 }
 
 async function upsertProduct(db, product, identifiers = [], source = null) {
@@ -1561,6 +1628,200 @@ function assessPackRisk(product = {}) {
   };
 }
 
+
+/**
+ * Unified multi-method identification (Stage 2).
+ * Accepts barcode, name, brand, nafdac_number, and/or image.
+ * Never invents matches. Combines evidence and ranks candidates.
+ */
+async function identifyProductPipeline(body, env) {
+  const methods_tried = [];
+  const sources_checked = [];
+  let extracted = null;
+  let barcodeResult = null;
+  let candidates = [];
+  const seenIds = new Set();
+
+  function addCandidate(product, evidence, scoreBoost = 0) {
+    if (!product || !product.id && !product.name) return;
+    const id = product.id || normalize(product.name) + '|' + normalize(product.brand || '');
+    if (seenIds.has(id)) return;
+    seenIds.add(id);
+    candidates.push({
+      product,
+      evidence,
+      score: (Number(product.match_score) || 40) + scoreBoost
+    });
+  }
+
+  const barcodeRaw = clean(body.barcode || body.code || '', 80);
+  const nameQ = clean(body.product_name || body.name || body.q || '', 200);
+  const brandQ = clean(body.brand || '', 120);
+  const nafdacQ = clean(body.nafdac_number || body.registration_number || '', 40);
+  const hasImage = !!(body.image && String(body.image).startsWith('data:'));
+
+  // 1) Barcode path
+  if (barcodeRaw) {
+    methods_tried.push('barcode');
+    barcodeResult = await verifyBarcode(barcodeRaw, env);
+    sources_checked.push(...(barcodeResult.sources_checked || []));
+    if (barcodeResult.product && (barcodeResult.status === 'catalogue_match' || barcodeResult.classification === 'information_matched')) {
+      addCandidate(barcodeResult.product, ['barcode_match'], 50);
+    }
+  }
+
+  // 2) Image recognition (Workers AI) — extract fields then search
+  if (hasImage && env.AI) {
+    methods_tried.push('vision_ai');
+    try {
+      const imageBytes = decodeImageDataUrl(body.image);
+      const prompt = [
+        'Extract visible product packaging fields for identification.',
+        'Return JSON only with keys: product_name, brand, category, manufacturer, strength_or_size, barcode, nafdac_number, batch_number, manufacturing_date, expiry_date, country_of_origin, confidence, notes.',
+        'Use empty strings if unreadable. Never invent NAFDAC numbers or barcodes. confidence high|medium|low.'
+      ].join(' ');
+      const response = await env.AI.run(AI_MODEL, {
+        prompt,
+        image: Array.from(imageBytes),
+        max_tokens: 700
+      });
+      const raw = response.response || response.description || '';
+      extracted = extractJsonObject(raw) || {
+        product_name: '',
+        brand: '',
+        notes: clean(raw, 800),
+        confidence: 'low'
+      };
+      sources_checked.push({ key: 'workers_ai', name: 'Workers AI label extraction', status: 'checked' });
+    } catch (e) {
+      sources_checked.push({ key: 'workers_ai', name: 'Workers AI label extraction', status: 'error' });
+      console.warn('identify vision failed', errorMessage(e));
+    }
+  } else if (hasImage && !env.AI) {
+    methods_tried.push('vision_ai');
+    sources_checked.push({ key: 'workers_ai', name: 'Workers AI', status: 'unavailable' });
+  }
+
+  // 3) Name / brand / OCR-extracted search
+  const searchTerms = [];
+  if (nameQ) searchTerms.push(nameQ);
+  if (brandQ) searchTerms.push(brandQ);
+  if (extracted) {
+    if (extracted.product_name) searchTerms.push(extracted.product_name);
+    if (extracted.brand) searchTerms.push(extracted.brand);
+    if (extracted.barcode && !barcodeRaw) {
+      methods_tried.push('barcode_from_label');
+      const br = await verifyBarcode(extracted.barcode, env);
+      if (br.product) addCandidate(br.product, ['barcode_from_label'], 45);
+    }
+  }
+
+  const db = requireDatabase(env);
+  try { await ensurePriorityCatalogue(db); } catch (_) {}
+
+  methods_tried.push('catalogue_search');
+  for (const term of searchTerms) {
+    if (!term || String(term).length < 2) continue;
+    const found = await searchProducts(db, term, 10);
+    for (const p of found) {
+      addCandidate(p, ['name_search:' + term], 0);
+    }
+    sources_checked.push({ key: 'truemark_search', name: 'TrueMark catalogue search', status: 'checked', query: term });
+  }
+
+  // Combined brand + name
+  if (extracted && extracted.brand && extracted.product_name) {
+    const combo = extracted.brand + ' ' + extracted.product_name;
+    const found = await searchProducts(db, combo, 8);
+    for (const p of found) addCandidate(p, ['combined_label_search'], 5);
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
+  const top = candidates[0] || null;
+  const possible = candidates.slice(0, 8).map((c) => ({
+    ...c.product,
+    identification_score: c.score,
+    evidence: c.evidence,
+    match_tier: c.score >= 90 ? 'exact' : c.score >= 55 ? 'strong' : 'possible'
+  }));
+
+  let status = 'not_found';
+  let classification = 'unverified';
+  let title = 'Product not yet identified';
+  let message =
+    'TrueMark could not form a reliable product match from the supplied evidence. This does not mean the item is fake.';
+
+  if (top && top.score >= 55) {
+    status = 'catalogue_match';
+    classification = 'information_matched';
+    title = 'Product information matched';
+    message =
+      'One or more catalogue records match the supplied evidence. This identifies product information — not whether the physical unit is genuine.';
+  } else if (top && top.score >= 20) {
+    status = 'possible_match';
+    classification = 'caution';
+    title = 'Possible matches only';
+    message =
+      'Weak or partial matches were found. Compare carefully with the physical pack. Nothing is confirmed.';
+  }
+
+  if (barcodeResult && barcodeResult.status === 'needs_check' && !top) {
+    status = barcodeResult.status;
+    classification = barcodeResult.classification || 'caution';
+    title = barcodeResult.title || title;
+    message = barcodeResult.message || message;
+  }
+
+  // NAFDAC portal note when number present
+  let nafdac_guidance = null;
+  const nafdacVal = nafdacQ || (extracted && extracted.nafdac_number) || '';
+  if (nafdacVal) {
+    methods_tried.push('nafdac_number');
+    nafdac_guidance = {
+      number: nafdacVal,
+      verification_mode: 'PORTAL_ONLY',
+      links: [
+        { name: 'NAPAMS', url: 'https://registration.nafdac.gov.ng/' },
+        { name: 'NAFDAC', url: 'https://www.nafdac.gov.ng/' }
+      ]
+    };
+  }
+
+  return {
+    success: true,
+    status,
+    classification,
+    classification_label: mapStatusToClassification(status === 'possible_match' ? 'needs_check' : status).label,
+    title,
+    message,
+    methods_tried,
+    sources_checked,
+    extracted_from_image: extracted,
+    product: top && top.score >= 55 ? top.product : null,
+    possible_matches: possible,
+    barcode_result: barcodeResult
+      ? { status: barcodeResult.status, classification: barcodeResult.classification, title: barcodeResult.title }
+      : null,
+    nafdac_guidance,
+    identification_confidence:
+      top && top.score >= 90 ? 'high' : top && top.score >= 55 ? 'medium' : top ? 'low' : 'none',
+    disclaimer:
+      'Catalogue identification is not authenticity verification. Confirm name, brand, strength and identifiers on the physical pack.',
+    next_steps: !top
+      ? [
+          'Photograph the front label in bright light',
+          'Scan a clear barcode if present',
+          'Search by the exact name printed on the pack',
+          'Submit the product for review if it remains unidentified'
+        ]
+      : [
+          'Compare the result with the physical pack',
+          'Verify any NAFDAC number on official portals',
+          'Report mismatches via Report a suspicious product'
+        ]
+  };
+}
+
 async function recognizeProduct(body, env) {
   if (!env.AI) {
     return jsonResponse({
@@ -1631,15 +1892,46 @@ async function recognizeProduct(body, env) {
     else if (pack_risk.level === 'caution') classification = 'caution';
     else if (product.product_name || product.brand) classification = 'information_matched';
 
+    // Stage 2: follow-up catalogue search from extracted label fields
+    let catalogue_matches = [];
+    try {
+      const db = requireDatabase(env);
+      try { await ensurePriorityCatalogue(db); } catch (_) {}
+      const terms = [product.product_name, product.brand].filter((t) => t && String(t).length >= 2);
+      const seen = new Set();
+      for (const term of terms) {
+        const found = await searchProducts(db, term, 6);
+        for (const row of found) {
+          if (seen.has(row.id)) continue;
+          seen.add(row.id);
+          catalogue_matches.push(row);
+        }
+      }
+      catalogue_matches = catalogue_matches.slice(0, 8);
+    } catch (e) {
+      console.warn('recognize follow-up search failed', errorMessage(e));
+    }
+
+    let matched_product = null;
+    if (catalogue_matches.length && (catalogue_matches[0].match_score || 0) >= 55) {
+      matched_product = catalogue_matches[0];
+      if (classification === 'unverified') classification = 'information_matched';
+    }
+
     return jsonResponse({
       success: true,
       recognized: true,
       product,
+      matched_product,
+      catalogue_matches,
       pack_risk,
       classification,
       classification_label: mapStatusToClassification(classification).label,
       classification_meaning: mapStatusToClassification(classification).meaning,
-      disclaimer: 'AI may misread labels. Confirm every extracted detail against the physical packaging. Recognition is not authenticity verification.'
+      identification_confidence: matched_product
+        ? ((matched_product.match_score || 0) >= 90 ? 'high' : 'medium')
+        : (product.confidence || 'low'),
+      disclaimer: 'AI may misread labels. Confirm every extracted detail against the physical packaging. Recognition is not authenticity verification. Catalogue matches are not proof the physical item is genuine.'
     });
   } catch (error) {
     console.error('TrueMark AI recognition failed:', errorMessage(error));
@@ -4356,6 +4648,17 @@ async function handleRequest(request, env) {
   if (path === '/recognize' && method === 'POST') {
     const body = await readJson(request, MAX_IMAGE_CHARS + 10000);
     return recognizeProduct(body, env);
+  }
+
+  // Stage 2: unified multi-method identification
+  if (path === '/identify' && method === 'POST') {
+    const body = await readJson(request, MAX_IMAGE_CHARS + 10000);
+    try {
+      const result = await identifyProductPipeline(body, env);
+      return jsonResponse(result);
+    } catch (e) {
+      return jsonResponse({ success: false, error: errorMessage(e) }, 500);
+    }
   }
 
   if (path === '/verify' && method === 'POST') {
