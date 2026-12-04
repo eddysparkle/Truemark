@@ -73,6 +73,10 @@
   function goNav(target) {
     closeDrawer();
     if (!target) return;
+    if (typeof window.trueMarkGoToSection === "function") {
+      window.trueMarkGoToSection(target);
+      return;
+    }
     const btn = document.querySelector('.nav-item[data-target="' + target + '"]');
     if (btn) {
       btn.click();
