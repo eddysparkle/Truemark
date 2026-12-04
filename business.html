@@ -838,6 +838,156 @@
     }
     .ent-features .on { color: #0b6e4f; font-weight: 700; }
     .ent-features .off { color: #9aa8a1; }
+  
+    .sub-hero-card { overflow: hidden; }
+    .sub-hero {
+      margin: -4px 0 16px;
+      padding: 4px 0 12px;
+      border-bottom: 1px solid #e4efe9;
+    }
+    .sub-kicker {
+      margin: 0 0 6px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #0b6e4f;
+    }
+    .sub-hero h2 {
+      margin: 0 0 8px;
+      font-size: 1.35rem;
+      line-height: 1.25;
+      color: #102820;
+    }
+    .billing-toggle-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 0 0 18px;
+      flex-wrap: wrap;
+    }
+    .billing-label {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #5f7268;
+    }
+    .billing-label.is-active { color: #0b6e4f; }
+    .save-pill {
+      font-style: normal;
+      font-size: 0.7rem;
+      font-weight: 800;
+      margin-left: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e8f5ef;
+      color: #0b6e4f;
+    }
+    .billing-switch {
+      width: 52px;
+      height: 30px;
+      border-radius: 999px;
+      border: none;
+      background: #cfe0d8;
+      position: relative;
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.2s;
+    }
+    .billing-switch[aria-checked="true"] { background: #0b6e4f; }
+    .billing-knob {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      transition: transform 0.2s;
+    }
+    .billing-switch[aria-checked="true"] .billing-knob {
+      transform: translateX(22px);
+    }
+    .plan-price-annual-note {
+      display: block;
+      margin-top: 4px;
+      font-size: 0.72rem;
+      color: #0b6e4f;
+      font-weight: 700;
+    }
+    .compare-wrap { margin: 22px 0 8px; }
+    .compare-title {
+      margin: 0 0 10px;
+      font-size: 0.95rem;
+      color: #102820;
+    }
+    .compare-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .compare-table {
+      width: 100%;
+      min-width: 520px;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+    .compare-table th,
+    .compare-table td {
+      padding: 10px 8px;
+      text-align: center;
+      border-bottom: 1px solid #e4efe9;
+    }
+    .compare-table th:first-child,
+    .compare-table td:first-child {
+      text-align: left;
+      font-weight: 600;
+      color: #24352e;
+    }
+    .compare-table th {
+      color: #0b6e4f;
+      font-weight: 800;
+      background: #f3faf7;
+    }
+    .checkout-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #0b6e4f 0%, #0e8a62 100%);
+      color: #fff;
+    }
+    .checkout-bar .hint { color: rgba(255,255,255,0.9); margin: 0; }
+    .btn-checkout-lg {
+      background: #fff !important;
+      color: #0b6e4f !important;
+      font-weight: 800;
+      padding: 12px 18px;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+    }
+    .sub-trust-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      margin-top: 14px;
+      font-size: 0.75rem;
+      color: #5f7268;
+      font-weight: 600;
+    }
+    .sub-trust-row span::before {
+      content: "✓ ";
+      color: #0b6e4f;
+      font-weight: 800;
+    }
+    .plan-card.selected {
+      border-color: #0b6e4f;
+      box-shadow: 0 0 0 2px rgba(11,110,79,0.28), 0 16px 36px rgba(11,110,79,0.12);
+    }
+
   </style>
 </head>
 <body>
@@ -952,33 +1102,73 @@
       </div>
     </div>
 
-    <div class="card" style="margin-top:14px;">
-      <h2>Subscription plans</h2>
-      <p class="hint">Tap a plan card to select it. Paid plans unlock analytics and pack-protection tools after admin approval and Paystack payment. Consumers always keep free safety checks.</p>
+    <div class="card sub-hero-card" style="margin-top:14px;">
+      <div class="sub-hero">
+        <p class="sub-kicker">TrueMark for Business</p>
+        <h2>Choose the protection level your brand needs</h2>
+        <p class="hint">Paid plans unlock manufacturer tools only. They never buy a “genuine” badge or hide consumer safety reports. Consumers always keep free checks.</p>
+      </div>
+
+      <div class="billing-toggle-wrap">
+        <span class="billing-label" id="billLabelMonthly">Monthly</span>
+        <button type="button" class="billing-switch" id="billingSwitch" role="switch" aria-checked="false" title="Toggle annual billing">
+          <span class="billing-knob"></span>
+        </button>
+        <span class="billing-label" id="billLabelAnnual">Annual <em class="save-pill">Save ~10%</em></span>
+        <select id="billingCycle" hidden>
+          <option value="monthly" selected>Monthly</option>
+          <option value="annual">Annual</option>
+        </select>
+      </div>
+
       <div class="plan-grid" id="planGrid"><p class="msg">Loading plans…</p></div>
-      <div class="grid" style="margin-top:12px; gap:10px;">
-        <div>
-          <label>Billing cycle
-            <select id="billingCycle">
-              <option value="monthly">Monthly</option>
-              <option value="annual">Annual</option>
-            </select>
-          </label>
-        </div>
-        <div>
-          <p class="hint" id="selectedPlanLabel">Selected plan: professional — tap a plan card above</p>
-          <label>Plan to purchase
-            <select id="planSelect">
-              <option value="professional">Professional — max 50 products</option>
-              <option value="business">Business — max 200 products</option>
-            </select>
-          </label>
+
+      <div class="compare-wrap">
+        <h3 class="compare-title">Compare features</h3>
+        <div class="compare-scroll">
+          <table class="compare-table" id="compareTable">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Starter</th>
+                <th>Professional</th>
+                <th>Business</th>
+                <th>Enterprise</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Product listings</td><td>5</td><td>50</td><td>200</td><td>Custom</td></tr>
+              <tr><td>Auth codes / month</td><td>—</td><td>500</td><td>5,000</td><td>Custom</td></tr>
+              <tr><td>Scan analytics</td><td>○</td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><td>Report notifications</td><td>○</td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><td>Geo monitoring</td><td>○</td><td>○</td><td>✓</td><td>✓</td></tr>
+              <tr><td>Duplicate-code alerts</td><td>○</td><td>○</td><td>✓</td><td>✓</td></tr>
+              <tr><td>Counterfeit report inbox</td><td>○</td><td>○</td><td>✓</td><td>✓</td></tr>
+              <tr><td>API access</td><td>○</td><td>○</td><td>○</td><td>✓</td></tr>
+              <tr><td>Priority support / SLA</td><td>○</td><td>○</td><td>✓</td><td>✓</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
-      <div class="btn-row">
-        <button type="button" class="btn btn-primary" id="btnCheckout">Continue to Paystack</button>
+
+      <div class="checkout-bar">
+        <div>
+          <p class="hint" id="selectedPlanLabel">Select a paid plan to continue</p>
+          <select id="planSelect" hidden>
+            <option value="professional">professional</option>
+            <option value="business">business</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-checkout-lg" id="btnCheckout">Continue to Paystack</button>
       </div>
-      <p class="msg">Activation only after Paystack confirms payment (webhook or server verify).</p>
+
+      <div class="sub-trust-row">
+        <span>Secure Paystack checkout</span>
+        <span>Activates after payment confirms</span>
+        <span>Change plan anytime</span>
+        <span>Admin approval required first</span>
+      </div>
+      <p class="msg">Limits are enforced on the server. If payment succeeds but features do not unlock, contact support with your payment reference.</p>
     </div>
 
     
@@ -1502,11 +1692,32 @@
       cta: "Select",
       selectable: code !== "starter" && code !== "enterprise"
     };
+    const cycle = ($("billingCycle") && $("billingCycle").value) || "monthly";
     const monthly = Number(plan.price_monthly_kobo || 0) / 100;
+    const annual = Number(plan.price_annual_kobo || 0) / 100;
     let priceLabel = "Custom";
-    if (code === "starter") priceLabel = "₦0";
-    else if (code === "enterprise") priceLabel = "Custom";
-    else if (monthly > 0) priceLabel = "₦" + monthly.toLocaleString();
+    let periodLabel = "";
+    let annualNote = "";
+    if (code === "starter") {
+      priceLabel = "₦0";
+      periodLabel = "forever";
+    } else if (code === "enterprise") {
+      priceLabel = "Custom";
+      periodLabel = "";
+    } else if (cycle === "annual" && annual > 0) {
+      priceLabel = "₦" + annual.toLocaleString();
+      periodLabel = "/ year";
+      if (monthly > 0) {
+        const save = Math.max(0, Math.round((1 - annual / (monthly * 12)) * 100));
+        annualNote = save > 0 ? ("Save ~" + save + "% vs monthly") : "Billed once a year";
+      }
+    } else if (monthly > 0) {
+      priceLabel = "₦" + monthly.toLocaleString();
+      periodLabel = "/ month";
+      if (annual > 0) {
+        annualNote = "or ₦" + annual.toLocaleString() + "/year";
+      }
+    }
 
     const feats = (meta.features || [])
       .map(function (f) {
@@ -1541,8 +1752,9 @@
       '<div class="plan-price-row"><span class="plan-price">' +
       priceLabel +
       "</span>" +
-      (monthly > 0 ? '<span class="plan-period">/ month</span>' : "") +
+      (periodLabel ? '<span class="plan-period">' + periodLabel + "</span>" : "") +
       "</div>" +
+      (annualNote ? '<span class="plan-price-annual-note">' + annualNote + "</span>" : "") +
       '<p class="plan-hook">' +
       esc(meta.hook) +
       "</p>" +
@@ -1572,6 +1784,7 @@
         const sorted = plans.slice().sort(function (a, b) {
           return order.indexOf(a.code) - order.indexOf(b.code);
         });
+        window.__truemarkPlans = sorted;
         $("planGrid").innerHTML = sorted.map(function (plan) {
           return planFeatureHtml(plan.code, plan);
         }).join("");
@@ -1618,6 +1831,49 @@
   }
 
   window.refreshBiz = refreshBiz;
+
+  function setBillingCycle(cycle) {
+    const sel = $("billingCycle");
+    if (sel) sel.value = cycle;
+    const sw = $("billingSwitch");
+    if (sw) sw.setAttribute("aria-checked", cycle === "annual" ? "true" : "false");
+    if ($("billLabelMonthly")) $("billLabelMonthly").classList.toggle("is-active", cycle === "monthly");
+    if ($("billLabelAnnual")) $("billLabelAnnual").classList.toggle("is-active", cycle === "annual");
+    if (window.__truemarkPlans && $("planGrid") && typeof planFeatureHtml === "function") {
+      $("planGrid").innerHTML = window.__truemarkPlans
+        .map(function (p) { return planFeatureHtml(p.code, p); })
+        .join("");
+      $("planGrid").querySelectorAll(".plan-btn[data-plan]").forEach(function (btn) {
+        btn.onclick = function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          const code = btn.getAttribute("data-plan");
+          const selectable = btn.getAttribute("data-selectable") === "1";
+          $("planGrid").querySelectorAll(".plan-btn").forEach(function (c) { c.classList.remove("selected"); });
+          btn.classList.add("selected");
+          if ($("selectedPlanLabel")) {
+            $("selectedPlanLabel").textContent = selectable
+              ? ("Selected: " + code + " (" + cycle + ") — continue to Paystack")
+              : (code === "starter" ? "Starter is free — upgrade for analytics & pack codes" : "Enterprise — contact sales");
+          }
+          if (selectable && $("planSelect")) $("planSelect").value = code;
+          if (code === "enterprise") {
+            window.location.href = "mailto:successfulutomi@gmail.com?subject=TrueMark%20Enterprise%20plan";
+          }
+        };
+      });
+    }
+  }
+
+  (function initBillingToggle() {
+    const sw = document.getElementById("billingSwitch");
+    if (!sw) return;
+    sw.addEventListener("click", function () {
+      const on = sw.getAttribute("aria-checked") === "true";
+      setBillingCycle(on ? "monthly" : "annual");
+    });
+  })();
+
   window.loadPlans = loadPlans;
 
   async function login(isSignup) {
