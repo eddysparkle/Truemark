@@ -640,13 +640,40 @@
   }
 
   /* ---------- Label / AI ---------- */
+  async function runTesseractFallback(dataUrl) {
+    if (typeof Tesseract === "undefined" || !Tesseract.recognize) {
+      return null;
+    }
+    try {
+      const result = await Tesseract.recognize(dataUrl, "eng", {
+        logger: function () {}
+      });
+      const text = (result && result.data && result.data.text) || "";
+      const lines = text.split(/\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+      const joined = lines.join(" ");
+      const nafdacMatch = joined.match(/\b([A-Z]?\d{1,3}-\d{2,6})\b/i);
+      const barcodeMatch = joined.replace(/\s/g, "").match(/\b(\d{8,14})\b/);
+      return {
+        product_name: lines[0] || "",
+        brand: lines[1] || "",
+        notes: joined.slice(0, 500),
+        nafdac_number: nafdacMatch ? nafdacMatch[1] : "",
+        barcode: barcodeMatch ? barcodeMatch[1] : "",
+        confidence: "low",
+        source: "tesseract_ocr"
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
   async function recognizeLabelFiles(files) {
     if (!files || !files.length) return;
     openScanner();
     const scanResult = $("scanResult");
     if (scanResult) {
       scanResult.hidden = false;
-      scanResult.innerHTML = "<p>Analysing label photo…</p>";
+      scanResult.innerHTML = "<p>Identifying product from photo…</p>";
     }
     try {
       const file = files[0];
@@ -658,42 +685,126 @@
         reader.onerror = reject;
         reader.readAsDataURL(file);
       });
-      const res = await fetch(API_BASE + "/recognize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: dataUrl })
-      });
-      const data = await res.json().catch(function () {
-        return {};
-      });
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Recognition unavailable");
+
+      // Stage 2: unified identify (vision + catalogue search)
+      let data = null;
+      try {
+        const res = await fetch(API_BASE + "/identify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: dataUrl })
+        });
+        data = await res.json().catch(function () { return {}; });
+        if (!res.ok || !data.success) data = null;
+      } catch (e1) {
+        data = null;
       }
-      const p = data.product || {};
-      displayProduct(
-        {
-          product_name: p.product_name || "Label scan",
-          brands: p.brand,
-          categories: p.category,
-          quantity: p.strength_or_size || "",
-          barcode: p.barcode
-        },
-        p.barcode || "Label photo",
-        [{ name: "TrueMark AI label assist" }],
-        { fromSearch: false }
+
+      // Fallback: /recognize only
+      if (!data) {
+        const res2 = await fetch(API_BASE + "/recognize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: dataUrl })
+        });
+        data = await res2.json().catch(function () { return {}; });
+        if (!res2.ok || !data.success) {
+          // Tesseract client OCR last resort
+          const tess = await runTesseractFallback(dataUrl);
+          if (tess && (tess.product_name || tess.nafdac_number || tess.barcode)) {
+            data = {
+              success: true,
+              extracted_from_image: tess,
+              product: null,
+              possible_matches: [],
+              identification_confidence: "low",
+              message: "On-device OCR extracted text only. Confirm against the pack."
+            };
+            if (tess.product_name || tess.brand) {
+              try {
+                const qs = encodeURIComponent(tess.product_name || tess.brand);
+                const sr = await fetch(API_BASE + "/products/search?q=" + qs + "&limit=8");
+                const sd = await sr.json().catch(function () { return {}; });
+                if (sd.products && sd.products.length) {
+                  data.possible_matches = sd.products;
+                  data.product = sd.products[0];
+                }
+              } catch (e3) {}
+            }
+          } else {
+            throw new Error((data && data.error) || "Recognition unavailable");
+          }
+        } else {
+          // normalize recognize response into identify-like shape
+          data.extracted_from_image = data.product;
+          data.possible_matches = data.catalogue_matches || [];
+          if (data.matched_product) data.product = data.matched_product;
+        }
+      }
+
+      const extracted = data.extracted_from_image || data.product || {};
+      const match = data.product || (data.possible_matches && data.possible_matches[0]);
+      const conf = data.identification_confidence || extracted.confidence || "low";
+
+      if (match && match.name) {
+        displayProduct(
+          {
+            product_name: match.name,
+            brands: match.brand,
+            categories: match.category,
+            quantity: match.quantity || "",
+            barcode: match.barcode || extracted.barcode || ""
+          },
+          match.barcode || extracted.barcode || "Label photo",
+          [{ name: "TrueMark multi-method identify" }],
+          { fromSearch: true }
+        );
+      } else {
+        displayProduct(
+          {
+            product_name: extracted.product_name || "Label text extracted",
+            brands: extracted.brand,
+            categories: extracted.category,
+            quantity: extracted.strength_or_size || "",
+            barcode: extracted.barcode
+          },
+          extracted.barcode || "Label photo",
+          [{ name: "Label extraction (no strong catalogue match)" }],
+          { fromSearch: false }
+        );
+      }
+
+      if (scanResult) {
+        let extra = '<p class="buy-note">Identification confidence: <strong>' + escapeHTML(String(conf)) + "</strong></p>";
+        if (extracted.nafdac_number) {
+          extra +=
+            '<p class="buy-note">Possible NAFDAC on label: <strong>' +
+            escapeHTML(extracted.nafdac_number) +
+            "</strong> — verify on NAPAMS.</p>";
+        }
+        if (data.possible_matches && data.possible_matches.length > 1) {
+          extra += '<p class="buy-note">Other possible matches: ' +
+            data.possible_matches.slice(1, 4).map(function (m) {
+              return escapeHTML(m.name || "");
+            }).join(", ") + "</p>";
+        }
+        if (data.message) {
+          extra += '<p class="buy-note">' + escapeHTML(data.message) + "</p>";
+        }
+        scanResult.innerHTML += extra;
+      }
+      saveScan(
+        extracted.barcode || extracted.product_name || "Label photo",
+        (match && match.name) || extracted.product_name || "Label scan",
+        "Multi-method identify"
       );
-      if (p.nafdac_number && scanResult) {
-        scanResult.innerHTML +=
-          '<p class="buy-note">Possible NAFDAC on label: <strong>' +
-          escapeHTML(p.nafdac_number) +
-          "</strong></p>";
-      }
     } catch (e) {
       if (scanResult) {
         scanResult.innerHTML =
           "<h3>Label analysis unavailable</h3><p>" +
           escapeHTML(e.message || "") +
-          '</p><button id="scanAgain" class="scan-again-button" type="button">Try again</button>';
+          '</p><p class="buy-note">Try better lighting, or search by product name.</p>' +
+          '<button id="scanAgain" class="scan-again-button" type="button">Try again</button>';
         addScanAgainButton();
       }
     }
