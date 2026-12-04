@@ -953,7 +953,13 @@
     const scanButton = $("scanButton");
     const navScan = $("navScan");
     if (scanButton) scanButton.addEventListener("click", openScanner);
-    if (navScan) navScan.addEventListener("click", openScanner);
+    if (navScan) navScan.addEventListener("click", function () {
+      document.querySelectorAll(".nav-item[data-target]").forEach(function (b) {
+        b.classList.remove("active");
+      });
+      navScan.classList.add("active");
+      openScanner();
+    });
     if ($("closeScanner")) $("closeScanner").addEventListener("click", closeScanner);
     if ($("startCamera")) $("startCamera").addEventListener("click", startBarcodeCamera);
     if ($("labelScanButton") && $("labelImageInput")) {
@@ -1022,12 +1028,53 @@
         }
       });
     }
-    document.querySelectorAll('.nav-item[data-target="alerts"]').forEach(function (btn) {
+    /* Bottom nav: Home / History / Alerts (Scan uses #navScan → openScanner) */
+    function setActiveNav(target) {
+      document.querySelectorAll(".nav-item[data-target]").forEach(function (b) {
+        b.classList.toggle("active", b.getAttribute("data-target") === target);
+      });
+      var scanBtn = $("navScan");
+      if (scanBtn) scanBtn.classList.remove("active");
+    }
+
+    function goToSection(target) {
+      if (!target) return;
+      if (target === "alerts") {
+        setActiveNav("alerts");
+        var alerts = $("alerts");
+        if (alerts) alerts.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (typeof loadSafetyAlerts === "function") loadSafetyAlerts();
+        return;
+      }
+      if (target === "history") {
+        setActiveNav("history");
+        var hist = $("history");
+        if (hist) hist.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (typeof displayHistory === "function") displayHistory();
+        else if (typeof renderHistoryItems === "function") {
+          try {
+            renderHistoryItems(JSON.parse(localStorage.getItem("truemarkScanHistory") || "[]"));
+          } catch (_) {}
+        }
+        return;
+      }
+      if (target === "home") {
+        setActiveNav("home");
+        var home = $("home");
+        if (home) home.scrollIntoView({ behavior: "smooth", block: "start" });
+        else window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      var el = document.getElementById(target);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    window.trueMarkGoToSection = goToSection;
+
+    document.querySelectorAll(".nav-item[data-target]").forEach(function (btn) {
       btn.addEventListener("click", function (e) {
         e.preventDefault();
-        const section = $("alerts");
-        if (section) section.scrollIntoView({ behavior: "smooth" });
-        loadSafetyAlerts();
+        goToSection(btn.getAttribute("data-target"));
       });
     });
 
