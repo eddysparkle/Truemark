@@ -5,7 +5,7 @@
 
 :root {
   --green: #087a50;
-  --dark-green: #075c3e;
+  --dark-green: #065a3b;
   --light-green: #eaf6ef;
   --background: #f5f8f6;
   --text: #18251f;
@@ -13,6 +13,9 @@
   --border: #e5ece7;
   --white: #ffffff;
   --shadow: 0 8px 25px rgba(20, 60, 40, .06);
+  --nav-height: 72px;
+  --nav-blur: saturate(180%) blur(16px);
+  --gold-soft: rgba(212, 175, 55, 0.35);
 }
 
 * {
@@ -56,16 +59,19 @@ video {
 /* HEADER */
 
 .topbar {
-  height: 72px;
-  background: var(--white);
-  border-bottom: 1px solid var(--border);
+  height: 64px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  border-bottom: 1px solid rgba(8, 122, 80, 0.08);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 6%;
+  padding: 0 5%;
   position: sticky;
   top: 0;
   z-index: 100;
+  box-shadow: 0 4px 24px rgba(8, 40, 30, 0.04);
 }
 
 .brand {
@@ -85,24 +91,45 @@ video {
 .brand-icon {
   width: 40px;
   height: 40px;
-  background: var(--green);
+  background: linear-gradient(145deg, #0a9a64, #066b45);
   color: white;
   border-radius: 12px;
   display: grid;
   place-items: center;
-  font-size: 27px;
+  font-size: 20px;
+  box-shadow: 0 4px 12px rgba(8, 122, 80, 0.25);
+}
+
+.brand-icon-img {
+  padding: 0;
+  overflow: hidden;
+  background: linear-gradient(145deg, #0a9a64, #066b45);
+}
+
+.brand-icon-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .profile-icon {
   width: 40px;
   height: 40px;
-  background: var(--light-green);
-  color: var(--green);
+  background: linear-gradient(160deg, #f0faf4, #dceee4);
+  color: var(--dark-green);
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 800;
+  border: 1.5px solid rgba(8, 122, 80, 0.15);
+  box-shadow: 0 2px 8px rgba(8, 60, 40, 0.08);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.profile-icon:active {
+  transform: scale(0.96);
 }
 
 /* MAIN CONTAINER */
@@ -864,48 +891,114 @@ video {
   display: block;
 }
 
-/* BOTTOM NAVIGATION */
+/* BOTTOM NAVIGATION — premium dock */
 
 .bottom-nav {
   position: fixed;
   bottom: 0;
   left: 0;
+  right: 0;
   width: 100%;
-  min-height: 67px;
-  background: white;
-  border-top: 1px solid var(--border);
+  min-height: var(--nav-height, 72px);
   display: flex;
   justify-content: space-around;
-  align-items: center;
-  padding: 8px 5px;
-  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  align-items: stretch;
+  gap: 2px;
+  padding: 8px 10px max(10px, env(safe-area-inset-bottom));
   z-index: 500;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: var(--nav-blur, saturate(180%) blur(16px));
+  -webkit-backdrop-filter: var(--nav-blur, saturate(180%) blur(16px));
+  border-top: 1px solid rgba(8, 122, 80, 0.1);
+  box-shadow:
+    0 -8px 32px rgba(8, 60, 40, 0.07),
+    0 -1px 0 rgba(255, 255, 255, 0.9) inset;
 }
 
 .nav-item {
   border: none;
-  background: none;
+  background: transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  color: #a4aea8;
+  gap: 5px;
+  color: #8a968f;
   flex: 1;
   min-width: 0;
+  min-height: 52px;
+  padding: 6px 4px;
+  border-radius: 16px;
+  transition: color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.nav-item span {
-  font-size: 22px;
+.nav-item:active {
+  transform: scale(0.96);
+}
+
+.nav-icon {
+  width: 42px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+
+.nav-icon svg {
+  width: 22px;
+  height: 22px;
+  display: block;
 }
 
 .nav-item small {
   font-size: 10px;
   font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1;
 }
 
 .nav-item.active {
   color: var(--green);
+}
+
+.nav-item.active .nav-icon {
+  background: linear-gradient(160deg, #e8f7ef 0%, #d4efdf 100%);
+  color: var(--dark-green);
+  box-shadow:
+    0 2px 8px rgba(8, 122, 80, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Elevated Scan control — primary action */
+.nav-item-scan .nav-icon-scan {
+  width: 48px;
+  height: 48px;
+  margin-top: -18px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #0a9a64 0%, #066b45 55%, #055a3a 100%);
+  color: #fff;
+  box-shadow:
+    0 8px 20px rgba(8, 122, 80, 0.35),
+    0 1px 0 rgba(255, 255, 255, 0.25) inset,
+    0 0 0 3px rgba(255, 255, 255, 0.95);
+}
+
+.nav-item-scan .nav-icon-scan svg {
+  width: 24px;
+  height: 24px;
+}
+
+.nav-item-scan small {
+  color: var(--green);
+  font-weight: 800;
+}
+
+.nav-item-scan.active .nav-icon-scan,
+.nav-item-scan:active .nav-icon-scan {
+  background: linear-gradient(145deg, #0cb072 0%, #087a50 100%);
 }
 
 /* TABLETS AND DESKTOP */
@@ -926,12 +1019,19 @@ video {
   }
 
   .bottom-nav {
-    max-width: 520px;
+    max-width: 440px;
     left: 50%;
+    right: auto;
+    width: min(440px, 100%);
     transform: translateX(-50%);
-    border: 1px solid var(--border);
+    border: 1px solid rgba(8, 122, 80, 0.12);
     border-bottom: none;
-    border-radius: 17px 17px 0 0;
+    border-radius: 22px 22px 0 0;
+    padding-left: 14px;
+    padding-right: 14px;
+    box-shadow:
+      0 -12px 40px rgba(8, 60, 40, 0.1),
+      0 -1px 0 rgba(255, 255, 255, 0.95) inset;
   }
 }
 
@@ -3305,4 +3405,34 @@ button.profile-icon:active {
   width: 100%;
   border: none;
   cursor: pointer;
+}
+
+
+/* ---- Luxury menu toggle & nav icon safety ---- */
+.menu-toggle {
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(8, 122, 80, 0.12);
+  background: linear-gradient(160deg, #ffffff, #f3faf6);
+  border-radius: 12px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0;
+  box-shadow: 0 2px 8px rgba(8, 40, 30, 0.06);
+}
+
+.menu-toggle .menu-bar {
+  display: block;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--dark-green);
+}
+
+.nav-item span:not(.nav-icon) {
+  font-size: 18px;
+  line-height: 1;
 }
