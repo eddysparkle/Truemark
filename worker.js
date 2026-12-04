@@ -7,7 +7,13 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '8.6.0';
+const VERSION = '9.0.0';
+/* TrueMark Worker RELEASE CANDIDATE 9.0.0
+ * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
+ * placeholder barcode rejection, scored search, POST /identify multi-method engine.
+ * Freeze core architecture after deploy unless critical bugfix.
+ */
+
 const DEFAULT_ORIGIN = 'https://eddysparkle.github.io';
 const AI_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
 const MAX_JSON_BYTES = 1_000_000;
@@ -384,7 +390,7 @@ function mapStatusToClassification(status) {
   if (s === 'regulatory_verified' || s === 'registration_confirmed') return CLASSIFICATION.regulatory_verified;
   if (s === 'catalogue_match' || s === 'information_matched' || s === 'found') return CLASSIFICATION.information_matched;
   if (s === 'high_risk' || s === 'recall' || s === 'recalled') return CLASSIFICATION.high_risk;
-  if (s === 'needs_check' || s === 'caution' || s === 'review_required' || s === 'inconsistent') return CLASSIFICATION.caution;
+  if (s === 'needs_check' || s === 'caution' || s === 'review_required' || s === 'inconsistent' || s === 'possible_match') return CLASSIFICATION.caution;
   if (s === 'not_found' || s === 'unverified' || s === 'not_verified') return CLASSIFICATION.unverified;
   return CLASSIFICATION.unverified;
 }
@@ -408,6 +414,16 @@ async function ensurePriorityCatalogue(db) {
     { name: 'Coca-Cola', brand: 'Coca-Cola', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Beverage — public catalogue may also match barcode' },
     { name: 'Dettol Antiseptic', brand: 'Reckitt', category: 'Personal care', barcode: '', nafdac: '', note: 'Antiseptic liquid — check seal and NAFDAC if present' },
     { name: 'Robb', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Balm — verify pack details' },
+    { name: 'Emzor Paracetamol', brand: 'Emzor', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Nigerian OTC — verify NAFDAC on pack' },
+    { name: 'Augmentin', brand: 'GSK', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — prescription product; verify pack and NAFDAC' },
+    { name: 'Goya Olive Oil', brand: 'Goya', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Imported food oil — match label' },
+    { name: 'Hypo Bleach', brand: 'Hypo', category: 'Household products', barcode: '', nafdac: '', note: 'Household cleaner — check seal' },
+    { name: 'Always Sanitary Pad', brand: 'Always', category: 'Personal care', barcode: '', nafdac: '', note: 'Personal care — match pack size' },
+    { name: 'Samsung Galaxy', brand: 'Samsung', category: 'Electronics', barcode: '', nafdac: '', note: 'Electronics — use model number on box; barcode may identify accessory SKU' },
+    { name: 'Infinix', brand: 'Infinix', category: 'Electronics', barcode: '', nafdac: '', note: 'Phone brand common in NG — search full model name' },
+    { name: 'Tecno', brand: 'Tecno', category: 'Electronics', barcode: '', nafdac: '', note: 'Phone brand common in NG — search full model name' },
+    { name: 'Closeup Toothpaste', brand: 'Closeup', category: 'Personal care', barcode: '', nafdac: '', note: 'Oral care — match variant on pack' },
+    { name: 'Lux Soap', brand: 'Lux', category: 'Personal care', barcode: '', nafdac: '', note: 'Soap — match fragrance variant' },
   ];
 
   try {
@@ -4668,9 +4684,18 @@ async function handleRequest(request, env) {
   }
 
   if (path === '/verify/nafdac' && method === 'POST') {
-  const body = await readJson(request);
-  return verifyNAFDAC(body, env);
-}
+    const body = await readJson(request);
+    try {
+      const result = await verifyNAFDAC(body, env);
+      return jsonResponse(result);
+    } catch (e) {
+      return jsonResponse({
+        success: false,
+        error: errorMessage(e),
+        verification_mode: 'NOT_CONNECTED'
+      }, 500);
+    }
+  }
 
   if (path === '/verify/son' && method === 'POST') {
     const body = await readJson(request);
