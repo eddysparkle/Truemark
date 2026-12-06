@@ -3630,6 +3630,7 @@ body.drawer-open {
 }
 
 /* Per-item history delete */
+.history-item-main { min-width: 0; flex: 1; }
 .history-item-actions {
   display: flex;
   flex-direction: column;
@@ -3638,17 +3639,26 @@ body.drawer-open {
   flex-shrink: 0;
 }
 .history-delete-btn {
-  border: 1px solid rgba(160, 40, 40, 0.2);
-  background: #fff;
-  color: #a33;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  padding: 5px 9px;
-  border-radius: 8px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(160, 40, 40, 0.25);
+  background: #fff5f4;
+  color: #b42318;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+  border-radius: 10px;
   cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
 }
 .history-delete-btn:active {
   background: #fde8e6;
+  transform: scale(0.96);
+}
+
+#history, #alerts, #home {
+  scroll-margin-top: 80px;
+  scroll-margin-bottom: 100px;
 }
