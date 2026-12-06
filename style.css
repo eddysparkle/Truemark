@@ -3628,3 +3628,27 @@ button.profile-icon:active {
 body.drawer-open {
   overflow: hidden;
 }
+
+/* Per-item history delete */
+.history-item-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.history-delete-btn {
+  border: 1px solid rgba(160, 40, 40, 0.2);
+  background: #fff;
+  color: #a33;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 5px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.history-delete-btn:active {
+  background: #fde8e6;
+}
