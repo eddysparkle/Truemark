@@ -91,7 +91,7 @@
           blob
         );
         const kind = unmatched ? "unmatched" : "matched";
-        const id = item.id || ("h" + index);
+        const id = item.id || ("idx:" + index);
         return (
           '<div class="history-item history-item--' +
           kind +
@@ -137,10 +137,17 @@
   }
 
   function deleteHistoryItem(id) {
-    if (!id) return;
-    const next = getHistory().filter(function (item) {
-      return String(item.id || "") !== String(id);
-    });
+    if (id === null || id === undefined || id === "") return;
+    const list = getHistory();
+    var next;
+    if (String(id).indexOf("idx:") === 0) {
+      var i = Number(String(id).slice(4));
+      next = list.filter(function (_item, index) { return index !== i; });
+    } else {
+      next = list.filter(function (item, index) {
+        return String(item.id || ("idx:" + index)) !== String(id);
+      });
+    }
     setHistory(next);
     displayHistory();
     showToast("Removed from history");
@@ -850,7 +857,14 @@
       cameraRunning = true;
       if (status) status.textContent = "Point at a barcode";
     } catch (e) {
-      if (status) status.textContent = "Camera unavailable — use search or label photo.";
+      var msg = (e && e.message) ? String(e.message) : "";
+      if (status) {
+        status.textContent =
+          /Permission|NotAllowed|NotSupported/i.test(msg)
+            ? "Camera permission denied. Allow camera for this site, or use label photo / search."
+            : "Camera unavailable — use Photograph product label or search by name.";
+      }
+      if (typeof showToast === "function") showToast("Camera could not start");
     }
   }
 
@@ -893,7 +907,11 @@
       const data = await res.json().catch(function () {
         return {};
       });
-      const items = data.alerts || [];
+      const items = []
+        .concat(data.alerts || [])
+        .concat(data.nafdac_alerts || [])
+        .concat(data.fda_recalls || [])
+        .concat(data.recalls || []);
       if (items.length) {
         panel.innerHTML =
           '<div class="alerts-shell open"><p class="alerts-heading">Latest notices</p>' +
@@ -902,9 +920,9 @@
             .map(function (a) {
               return (
                 '<article class="alert-item"><strong>' +
-                escapeHTML(a.title || "Alert") +
+                escapeHTML(a.title || a.product_name || a.source || "Alert") +
                 "</strong><p>" +
-                escapeHTML(a.summary || a.description || "") +
+                escapeHTML(a.summary || a.description || a.reason || a.message || "") +
                 "</p></article>"
               );
             })
@@ -1040,9 +1058,21 @@
 
     document.querySelectorAll(".category-card").forEach(function (card) {
       card.addEventListener("click", function () {
-        const cat = card.getAttribute("data-category") || "";
-        if ($("productSearch")) $("productSearch").value = cat;
-        searchByName(cat);
+        const cat = (card.getAttribute("data-category") || "").trim();
+        const map = {
+          Food: "indomie",
+          Drinks: "coca cola",
+          Beauty: "nixoderm",
+          "Personal care": "dettol",
+          Household: "hypo",
+          Electronics: "samsung",
+          "Health & medicines": "lonart",
+          "Other products": "peak milk"
+        };
+        const q = map[cat] || cat || "lonart";
+        if ($("productSearch")) $("productSearch").value = q;
+        showToast("Searching…");
+        searchByName(q);
       });
     });
 
@@ -1070,6 +1100,7 @@
 
     function goToSection(target) {
       if (!target) return;
+      try { if (typeof closeScanner === "function") closeScanner(); } catch (_) {}
       if (target === "alerts") {
         setActiveNav("alerts");
         var alerts = $("alerts");
@@ -1079,21 +1110,16 @@
       }
       if (target === "history") {
         setActiveNav("history");
+        if (typeof displayHistory === "function") displayHistory();
         var hist = $("history");
         if (hist) hist.scrollIntoView({ behavior: "smooth", block: "start" });
-        if (typeof displayHistory === "function") displayHistory();
-        else if (typeof renderHistoryItems === "function") {
-          try {
-            renderHistoryItems(JSON.parse(localStorage.getItem("truemarkScanHistory") || "[]"));
-          } catch (_) {}
-        }
         return;
       }
       if (target === "home") {
         setActiveNav("home");
+        window.scrollTo({ top: 0, behavior: "smooth" });
         var home = $("home");
         if (home) home.scrollIntoView({ behavior: "smooth", block: "start" });
-        else window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
       var el = document.getElementById(target);
