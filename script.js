@@ -63,6 +63,7 @@
     try {
       const history = getHistory();
       history.unshift({
+        id: "h" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
         barcode: identifier || "",
         name: name || "Product scan",
         method: method || "Scanned",
@@ -90,11 +91,14 @@
           blob
         );
         const kind = unmatched ? "unmatched" : "matched";
+        const id = item.id || ("h" + index);
         return (
           '<div class="history-item history-item--' +
           kind +
           '" data-kind="' +
           kind +
+          '" data-id="' +
+          escapeHTML(id) +
           '"><div><strong>' +
           escapeHTML(item.name) +
           "</strong><small>" +
@@ -103,9 +107,14 @@
           escapeHTML(item.barcode || "") +
           "</small><small>" +
           escapeHTML(item.date || "") +
-          '</small></div><span class="history-badge">' +
+          '</small></div><div class="history-item-actions">' +
+          '<span class="history-badge">' +
           (unmatched ? "No match" : "Logged") +
-          "</span></div>"
+          "</span>" +
+          '<button type="button" class="history-delete-btn" data-delete-id="' +
+          escapeHTML(id) +
+          '" aria-label="Remove this history item">Delete</button>' +
+          "</div></div>"
         );
       })
       .join("");
@@ -125,6 +134,16 @@
       else if (filter === "unmatched") show = kind === "unmatched";
       el.style.display = show ? "" : "none";
     });
+  }
+
+  function deleteHistoryItem(id) {
+    if (!id) return;
+    const next = getHistory().filter(function (item) {
+      return String(item.id || "") !== String(id);
+    });
+    setHistory(next);
+    displayHistory();
+    showToast("Removed from history");
   }
 
   function clearAllHistory() {
@@ -989,6 +1008,18 @@
         if (section) section.scrollIntoView({ behavior: "smooth" });
       });
     }
+    const historyListEl = $("historyList");
+    if (historyListEl && !historyListEl._tmDeleteBound) {
+      historyListEl._tmDeleteBound = true;
+      historyListEl.addEventListener("click", function (e) {
+        const btn = e.target && e.target.closest ? e.target.closest("[data-delete-id]") : null;
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        deleteHistoryItem(btn.getAttribute("data-delete-id"));
+      });
+    }
+
     if ($("clearHistory")) {
       $("clearHistory").addEventListener("click", function () {
         if (confirm("Clear recent activity on this device?")) clearAllHistory();
