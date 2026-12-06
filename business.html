@@ -868,6 +868,8 @@
       flex-wrap: wrap;
     }
     .billing-label {
+      cursor: pointer;
+      user-select: none;
       font-size: 0.9rem;
       font-weight: 700;
       color: #5f7268;
@@ -988,7 +990,57 @@
       box-shadow: 0 0 0 2px rgba(11,110,79,0.28), 0 16px 36px rgba(11,110,79,0.12);
     }
 
-  </style>
+  
+    .pay-history-card {
+      margin: 22px 0 8px;
+      padding: 16px;
+      border-radius: 16px;
+      background: #fff;
+      border: 1px solid #d7e8de;
+      box-shadow: 0 8px 28px rgba(8,40,30,0.05);
+    }
+    .pay-history-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .pay-history-head h3 {
+      font-size: 16px;
+      margin: 0;
+    }
+    .pay-history-note {
+      font-size: 11px;
+      color: #7a8a82;
+    }
+    .pay-history-list { display: flex; flex-direction: column; gap: 8px; }
+    .pay-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 12px;
+      border-radius: 12px;
+      background: #f6fbf8;
+      border: 1px solid #e2efe8;
+    }
+    .pay-row strong { font-size: 13px; }
+    .pay-row small { display: block; color: #6d7c74; margin-top: 2px; font-size: 11px; }
+    .pay-status {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
+    .pay-status.paid { background: #d9f5e6; color: #0b6e4f; }
+    .pay-status.pending { background: #fff3d6; color: #9a6b00; }
+    .pay-status.failed, .pay-status.canceled { background: #fde8e6; color: #a33; }
+
 </head>
 <body>
   <div class="shell">
@@ -1169,6 +1221,17 @@
         <span>Admin approval required first</span>
       </div>
       <p class="msg">Limits are enforced on the server. If payment succeeds but features do not unlock, contact support with your payment reference.</p>
+
+      <div class="pay-history-card" id="payHistoryCard">
+        <div class="pay-history-head">
+          <h3>Payment history</h3>
+          <span class="pay-history-note">Recorded on this device after Paystack attempts</span>
+        </div>
+        <div id="payHistoryList" class="pay-history-list">
+          <p class="msg">No payments recorded yet.</p>
+        </div>
+      </div>
+
     </div>
 
     
@@ -1867,12 +1930,69 @@
 
   (function initBillingToggle() {
     const sw = document.getElementById("billingSwitch");
-    if (!sw) return;
-    sw.addEventListener("click", function () {
-      const on = sw.getAttribute("aria-checked") === "true";
-      setBillingCycle(on ? "monthly" : "annual");
-    });
+    if (sw) {
+      sw.addEventListener("click", function () {
+        const on = sw.getAttribute("aria-checked") === "true";
+        setBillingCycle(on ? "monthly" : "annual");
+      });
+    }
+    // Labels act as the "option bar" — must change cycle (not only the switch)
+    const labM = document.getElementById("billLabelMonthly");
+    const labA = document.getElementById("billLabelAnnual");
+    if (labM) {
+      labM.setAttribute("role", "button");
+      labM.tabIndex = 0;
+      labM.addEventListener("click", function () { setBillingCycle("monthly"); });
+      labM.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setBillingCycle("monthly"); }
+      });
+    }
+    if (labA) {
+      labA.setAttribute("role", "button");
+      labA.tabIndex = 0;
+      labA.addEventListener("click", function () { setBillingCycle("annual"); });
+      labA.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setBillingCycle("annual"); }
+      });
+    }
+    // Initial active label state
+    setBillingCycle((document.getElementById("billingCycle") || {}).value || "monthly");
   })();
+
+  const PAY_HISTORY_KEY = "truemarkBizPayHistory";
+  function getPayHistory() {
+    try { return JSON.parse(localStorage.getItem(PAY_HISTORY_KEY) || "[]"); } catch (e) { return []; }
+  }
+  function setPayHistory(list) {
+    localStorage.setItem(PAY_HISTORY_KEY, JSON.stringify((list || []).slice(0, 30)));
+  }
+  function pushPayHistory(entry) {
+    const list = getPayHistory();
+    list.unshift(Object.assign({ at: new Date().toISOString() }, entry));
+    setPayHistory(list);
+    renderPayHistory();
+  }
+  function renderPayHistory() {
+    const el = document.getElementById("payHistoryList");
+    if (!el) return;
+    const list = getPayHistory();
+    if (!list.length) {
+      el.innerHTML = '<p class="msg">No payments recorded yet.</p>';
+      return;
+    }
+    el.innerHTML = list.map(function (row) {
+      const st = String(row.status || "pending").toLowerCase();
+      const badge = st.indexOf("success") >= 0 || st === "paid" ? "paid" :
+        st.indexOf("cancel") >= 0 || st === "failed" ? "failed" : "pending";
+      const label = badge === "paid" ? "PAID" : badge === "failed" ? "FAILED" : "PENDING";
+      return (
+        '<div class="pay-row"><div><strong>' + esc(row.plan || "Plan") +
+        "</strong><small>" + esc(row.detail || row.reference || "") +
+        (row.at ? " · " + esc(new Date(row.at).toLocaleString()) : "") +
+        '</small></div><span class="pay-status ' + badge + '">' + label + "</span></div>"
+      );
+    }).join("");
+  }
 
   window.loadPlans = loadPlans;
 
@@ -2186,6 +2306,14 @@
           method: "POST",
           body: JSON.stringify({ reference })
         });
+        try {
+          pushPayHistory({
+            plan: ($("planSelect") && $("planSelect").value) || "plan",
+            status: "paid",
+            detail: "Verified · " + (reference || "") + " · " + (($("billingCycle") && $("billingCycle").value) || "monthly"),
+            reference: reference || ""
+          });
+        } catch (eHist) {}
         alert("Payment verified. Subscription activated if Paystack confirmed success.");
       } catch (e) {
         console.warn(e);
