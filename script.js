@@ -85,7 +85,7 @@
       return;
     }
     historyList.innerHTML = history
-      .map(function (item) {
+      .map(function (item, index) {
         const blob = ((item.name || "") + " " + (item.method || "")).toLowerCase();
         const unmatched = /no match|not found|unavailable|not identified|no catalogue|lookup unavailable/.test(
           blob
@@ -98,9 +98,9 @@
           '" data-kind="' +
           kind +
           '" data-id="' +
-          escapeHTML(id) +
-          '"><div><strong>' +
-          escapeHTML(item.name) +
+          escapeHTML(String(id)) +
+          '"><div class="history-item-main"><strong>' +
+          escapeHTML(item.name || "Scan") +
           "</strong><small>" +
           escapeHTML(item.method || "Scanned") +
           " · " +
@@ -108,13 +108,12 @@
           "</small><small>" +
           escapeHTML(item.date || "") +
           '</small></div><div class="history-item-actions">' +
+          '<button type="button" class="history-delete-btn" data-delete-id="' +
+          escapeHTML(String(id)) +
+          '" title="Remove" aria-label="Remove this history item">×</button>' +
           '<span class="history-badge">' +
           (unmatched ? "No match" : "Logged") +
-          "</span>" +
-          '<button type="button" class="history-delete-btn" data-delete-id="' +
-          escapeHTML(id) +
-          '" aria-label="Remove this history item">Delete</button>' +
-          "</div></div>"
+          "</span></div></div>"
         );
       })
       .join("");
@@ -976,8 +975,8 @@
 
   /* ---------- Boot ---------- */
   document.addEventListener("DOMContentLoaded", function () {
-    displayHistory();
-    renderWatchlist();
+    try { displayHistory(); } catch (err) { console.warn("displayHistory", err); }
+    try { renderWatchlist(); } catch (err) { console.warn("renderWatchlist", err); }
 
     const searchForm = $("searchForm");
     if (searchForm) {
@@ -1101,29 +1100,37 @@
     function goToSection(target) {
       if (!target) return;
       try { if (typeof closeScanner === "function") closeScanner(); } catch (_) {}
+
+      function scrollToId(id) {
+        var el = document.getElementById(id);
+        if (!el) return false;
+        // Account for sticky topbar + bottom nav
+        var top = el.getBoundingClientRect().top + window.pageYOffset - 72;
+        window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+        try { el.setAttribute("tabindex", "-1"); el.focus({ preventScroll: true }); } catch (_) {}
+        return true;
+      }
+
       if (target === "alerts") {
         setActiveNav("alerts");
-        var alerts = $("alerts");
-        if (alerts) alerts.scrollIntoView({ behavior: "smooth", block: "start" });
-        if (typeof loadSafetyAlerts === "function") loadSafetyAlerts();
+        scrollToId("alerts");
+        if (typeof loadSafetyAlerts === "function") {
+          try { loadSafetyAlerts(); } catch (e) { console.warn(e); }
+        }
         return;
       }
       if (target === "history") {
         setActiveNav("history");
-        if (typeof displayHistory === "function") displayHistory();
-        var hist = $("history");
-        if (hist) hist.scrollIntoView({ behavior: "smooth", block: "start" });
+        try { if (typeof displayHistory === "function") displayHistory(); } catch (e) { console.warn(e); }
+        scrollToId("history");
         return;
       }
       if (target === "home") {
         setActiveNav("home");
         window.scrollTo({ top: 0, behavior: "smooth" });
-        var home = $("home");
-        if (home) home.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
       }
-      var el = document.getElementById(target);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollToId(target);
     }
 
     window.trueMarkGoToSection = goToSection;
