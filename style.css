@@ -3999,3 +3999,118 @@ body.drawer-open {
   background: #f3faf6 !important;
   border-color: #0b6e4f !important;
 }
+
+/* Exceptional UX: next steps, chips, install, skeleton */
+.tm-next-steps { margin: 12px 0; }
+.tm-next-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6a7f74;
+  margin: 0 0 8px;
+}
+.tm-next-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tm-next-btn {
+  border: 1px solid #cfe8dc;
+  background: #f6fbf8;
+  color: #0b6e4f;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 10px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: center;
+}
+.tm-next-btn:active { background: #e8f5ef; }
+.tm-try-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.tm-chip {
+  border: 1px solid #cfe8dc;
+  background: #fff;
+  color: #0b6e4f;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.tm-chip:active { background: #e8f5ef; }
+.quick-try {
+  margin: 0 0 14px;
+  padding: 0 2px;
+}
+.quick-try-label {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #6a7f74;
+}
+.tm-result-card .auth-card-title {
+  font-size: 0.95rem;
+}
+.tm-skeleton { padding: 8px 0; }
+.tm-skel-line {
+  height: 10px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e8f0eb, #f5faf7, #e8f0eb);
+  background-size: 200% 100%;
+  animation: tmSkel 1.1s ease infinite;
+  margin: 8px 0;
+}
+.tm-skel-line.short { width: 55%; }
+@keyframes tmSkel {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+.install-bar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--nav-height, 72px) + 10px);
+  z-index: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #0b2a1f;
+  color: #e8fff5;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.25);
+}
+.install-bar[hidden] { display: none !important; }
+.install-bar-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.install-bar-text strong { font-size: 0.9rem; }
+.install-bar-text span { font-size: 0.75rem; opacity: 0.85; }
+.install-bar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.install-bar-go {
+  border: none;
+  background: #34d399;
+  color: #06281c;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.install-bar-x {
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+.tm-notfound h3 { margin-top: 0; }
