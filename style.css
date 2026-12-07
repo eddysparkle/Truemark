@@ -3942,3 +3942,60 @@ body.drawer-open {
   justify-content: flex-start;
   gap: 8px;
 }
+
+
+/* Hamburger → X when drawer is open */
+.menu-toggle,
+.topbar .menu-toggle {
+  position: relative;
+}
+
+.menu-toggle .menu-bar,
+.topbar .menu-bar {
+  display: block;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: #0b6e4f;
+  transition: transform 0.22s ease, opacity 0.18s ease, background 0.18s ease;
+  transform-origin: center;
+}
+
+.menu-toggle.is-open .menu-bar,
+.menu-toggle[aria-expanded="true"] .menu-bar,
+.topbar .menu-toggle.is-open .menu-bar,
+.topbar .menu-toggle[aria-expanded="true"] .menu-bar {
+  background: #0b6e4f;
+}
+
+/* Top bar → rotate to \ */
+.menu-toggle.is-open .menu-bar:nth-child(1),
+.menu-toggle[aria-expanded="true"] .menu-bar:nth-child(1),
+.topbar .menu-toggle.is-open .menu-bar:nth-child(1),
+.topbar .menu-toggle[aria-expanded="true"] .menu-bar:nth-child(1) {
+  transform: translateY(6px) rotate(45deg);
+}
+
+/* Middle bar → hide */
+.menu-toggle.is-open .menu-bar:nth-child(2),
+.menu-toggle[aria-expanded="true"] .menu-bar:nth-child(2),
+.topbar .menu-toggle.is-open .menu-bar:nth-child(2),
+.topbar .menu-toggle[aria-expanded="true"] .menu-bar:nth-child(2) {
+  opacity: 0;
+  transform: scaleX(0);
+}
+
+/* Bottom bar → rotate to / */
+.menu-toggle.is-open .menu-bar:nth-child(3),
+.menu-toggle[aria-expanded="true"] .menu-bar:nth-child(3),
+.topbar .menu-toggle.is-open .menu-bar:nth-child(3),
+.topbar .menu-toggle[aria-expanded="true"] .menu-bar:nth-child(3) {
+  transform: translateY(-6px) rotate(-45deg);
+}
+
+/* gap was 4–5px; 6px translate matches typical 2px bar + gap */
+.topbar .menu-toggle.is-open,
+.topbar .menu-toggle[aria-expanded="true"] {
+  background: #f3faf6 !important;
+  border-color: #0b6e4f !important;
+}
