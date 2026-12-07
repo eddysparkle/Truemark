@@ -3681,9 +3681,8 @@ body.drawer-open {
   will-change: transform;
 }
 
-.tm-ticker:hover .tm-ticker-track,
-.tm-ticker:focus-within .tm-ticker-track {
-  animation-play-state: paused;
+.tm-ticker-track.is-paused {
+  animation-play-state: paused !important;
 }
 
 .tm-ticker-group {
@@ -3913,3 +3912,33 @@ body.drawer-open {
 .tm-discover-card:nth-child(4) { background: linear-gradient(145deg, #f5f3ff, #ede9fe); border-color: #ddd6fe; }
 .tm-discover-card:nth-child(5) { background: linear-gradient(145deg, #fff1f2, #ffe4e6); border-color: #fecdd3; }
 .tm-discover-card:nth-child(6) { background: linear-gradient(145deg, #eff6ff, #dbeafe); border-color: #bfdbfe; }
+
+.tm-ticker-label {
+  margin: 0 14px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6a7f74;
+}
+.tm-ticker-hint {
+  margin: 6px 14px 0;
+  font-size: 11px;
+  color: #8a9a92;
+}
+.tm-ticker-viewport {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  cursor: grab;
+}
+.tm-ticker-viewport::-webkit-scrollbar { display: none; }
+.tm-ticker-track.is-dragging {
+  cursor: grabbing;
+}
+.portal-row {
+  margin: 8px 12px 4px !important;
+  justify-content: flex-start;
+  gap: 8px;
+}
