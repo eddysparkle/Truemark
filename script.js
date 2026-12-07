@@ -81,7 +81,14 @@
     if (!historyList) return;
     if (!history.length) {
       historyList.innerHTML =
-        '<div class="empty-state"><span class="empty-icon">▦</span><h3>No scans yet</h3><p>Products you scan will appear here.</p></div>';
+        '<div class="empty-state"><span class="empty-icon">▦</span><h3>No checks yet</h3><p>Scan a barcode, photograph a label, or try a name below.</p>' +
+        '<div class="tm-try-chips">' +
+        ["Lonart", "Nixoderm", "Minoxidil 5%", "Dettol", "Indomie", "Coca-Cola"]
+          .map(function (t) {
+            return '<button type="button" class="tm-chip" data-tm-try="' + t + '">' + t + "</button>";
+          })
+          .join("") +
+        "</div></div>";
       return;
     }
     historyList.innerHTML = history
@@ -123,6 +130,16 @@
     renderHistoryItems(getHistory());
     const active = document.querySelector(".history-filter.active");
     applyHistoryFilter(active ? active.getAttribute("data-filter") : "all");
+    const hl = $("historyList");
+    if (hl) {
+      hl.querySelectorAll("[data-tm-try]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const t = btn.getAttribute("data-tm-try");
+          if ($("productSearch")) $("productSearch").value = t;
+          if (typeof searchByName === "function") searchByName(t);
+        });
+      });
+    }
   }
 
   function applyHistoryFilter(filter) {
@@ -277,6 +294,51 @@
     );
   }
 
+  function nextStepActionsHtml(opts) {
+    opts = opts || {};
+    return (
+      '<div class="tm-next-steps">' +
+      '<p class="tm-next-title">What you can do next</p>' +
+      '<div class="tm-next-grid">' +
+      (opts.hideLabel
+        ? ""
+        : '<button type="button" class="tm-next-btn" data-tm-action="label">Photograph label</button>') +
+      (opts.hideScan
+        ? ""
+        : '<button type="button" class="tm-next-btn" data-tm-action="scan">Scan barcode</button>') +
+      '<button type="button" class="tm-next-btn" data-tm-action="nafdac">Enter NAFDAC no.</button>' +
+      '<button type="button" class="tm-next-btn" data-tm-action="alerts">Safety links</button>' +
+      '<button type="button" class="tm-next-btn" data-tm-action="report">Report pack</button>' +
+      "</div></div>"
+    );
+  }
+
+  function bindNextStepActions(root) {
+    const box = root || document;
+    box.querySelectorAll("[data-tm-action]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const a = btn.getAttribute("data-tm-action");
+        if (a === "label" && $("labelScanButton")) $("labelScanButton").click();
+        else if (a === "scan" && $("startCamera")) $("startCamera").click();
+        else if (a === "nafdac") {
+          openScanner();
+          const input = $("manualNafdacInput");
+          if (input) {
+            input.focus();
+            input.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        } else if (a === "alerts" && typeof loadSafetyAlerts === "function") {
+          closeScanner();
+          if (typeof window.trueMarkGoToSection === "function") window.trueMarkGoToSection("alerts");
+          else loadSafetyAlerts();
+        } else if (a === "report" && $("reportNavBtn")) {
+          closeScanner();
+          $("reportNavBtn").click();
+        }
+      });
+    });
+  }
+
   function resultActionsHtml() {
     return (
       '<div class="share-row">' +
@@ -416,21 +478,14 @@
         authCode: false,
         regulatory: false
       }) +
-      '<div class="auth-card">' +
-      '<p class="auth-card-title">Finish verification on official channels</p>' +
-      '<p class="auth-card-lead">Compare the pack with this record, then use the official links below.</p>' +
-      '<p class="verify-cta">Tap a button below to open official checks <span class="verify-arrow">↓</span></p>' +
+      '<div class="auth-card tm-result-card">' +
+      '<p class="auth-card-title">Record found · pack not authenticated</p>' +
+      '<p class="auth-card-lead">This is catalogue information. Confirm name, brand and strength on the physical pack, then use an official link.</p>' +
       '<div class="auth-actions official-verify-actions">' +
-      '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://registration.nafdac.gov.ng/">Open NAPAMS →</button>' +
-      '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://www.nafdac.gov.ng/">Open NAFDAC website →</button>' +
-      '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts">Open FDA safety alerts →</button>' +
+      '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://registration.nafdac.gov.ng/">NAPAMS →</button>' +
+      '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://www.nafdac.gov.ng/">NAFDAC →</button>' +
+      '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts">FDA alerts →</button>' +
       "</div>" +
-      '<p class="buy-note">Greenbook may show a certificate warning in some browsers. Prefer NAPAMS or nafdac.gov.ng when that happens.</p>' +
-      '<ul class="auth-steps compact-steps">' +
-      "<li>Match name, brand and strength on the pack</li>" +
-      "<li>If the pack has a MAS scratch code, use the official SMS on the pack</li>" +
-      "<li>Buy only from sellers you trust</li>" +
-      "</ul>" +
       resultActionsHtml() +
       '<p class="buy-note">Source: ' +
       escapeHTML(sourceNames) +
@@ -439,6 +494,7 @@
       '<button id="scanAgain" class="scan-again-button" type="button">Scan another product</button>';
 
     addScanAgainButton();
+    bindNextStepActions(scanResult);
     openScanner();
     if ($("scannerStatus")) $("scannerStatus").textContent = "Product information retrieved.";
     saveScan(barcode || name, name, options.fromSearch ? "Name search" : "TrueMark Worker");
@@ -450,30 +506,37 @@
     openScanner();
     scanResult.hidden = false;
     scanResult.innerHTML =
-      "<h3>No catalogue match</h3>" +
-      "<p><strong>Search:</strong> " +
+      '<div class="tm-notfound">' +
+      "<h3>Not in catalogue yet</h3>" +
+      "<p><strong>You searched:</strong> " +
       escapeHTML(query) +
       "</p>" +
-      '<div class="auth-card">' +
-      '<p class="auth-card-title">This does not mean the product is fake</p>' +
-      "<p class=\"auth-card-lead\">" +
-      escapeHTML(message || "TrueMark could not find this in connected catalogues. Coverage is limited and growing.") +
-      "</p>" +
-      '<p class="auth-next-label">Next step</p>' +
-      '<ul class="auth-steps compact-steps">' +
-      "<li>Photograph the product label</li>" +
-      "<li>Or scan the barcode if available</li>" +
-      "<li>Check any NAFDAC number on the pack</li>" +
-      "</ul></div>" +
-      '<button type="button" class="scan-again-button" id="labelFromNotFound">Photograph product label</button>' +
-      '<button id="scanAgain" class="scan-again-button" type="button">Try another search</button>';
+      '<p class="auth-card-lead">This does <strong>not</strong> mean the product is fake or unregistered. Coverage is limited and growing.</p>' +
+      nextStepActionsHtml({}) +
+      '<div class="tm-try-chips"><p class="tm-next-title">Try a common search</p>' +
+      ["Lonart", "Nixoderm", "Minoxidil", "Dettol", "Indomie", "Peak milk"]
+        .map(function (t) {
+          return (
+            '<button type="button" class="tm-chip" data-tm-try="' +
+            escapeHTML(t) +
+            '">' +
+            escapeHTML(t) +
+            "</button>"
+          );
+        })
+        .join("") +
+      "</div>" +
+      '<button id="scanAgain" class="scan-again-button" type="button">Close</button>' +
+      "</div>";
     addScanAgainButton();
-    const lab = $("labelFromNotFound");
-    if (lab && $("labelScanButton")) {
-      lab.onclick = function () {
-        $("labelScanButton").click();
-      };
-    }
+    bindNextStepActions(scanResult);
+    scanResult.querySelectorAll("[data-tm-try]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const t = btn.getAttribute("data-tm-try");
+        if ($("productSearch")) $("productSearch").value = t;
+        searchByName(t);
+      });
+    });
     saveScan(query, "No catalogue match found", "Search");
   }
 
@@ -531,7 +594,11 @@
     const scanResult = $("scanResult");
     if (scanResult) {
       scanResult.hidden = false;
-      scanResult.innerHTML = "<p>Searching catalogues…</p>";
+      scanResult.innerHTML =
+        '<div class="tm-skeleton" aria-live="polite" aria-busy="true">' +
+        "<p><strong>Searching…</strong></p>" +
+        '<div class="tm-skel-line"></div><div class="tm-skel-line short"></div>' +
+        "<p class=\"buy-note\">Checking TrueMark catalogue and connected sources</p></div>";
     }
     try {
       const res = await fetch(
@@ -1318,7 +1385,50 @@
       });
     }
 
+    document.querySelectorAll("[data-home-try]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var t = btn.getAttribute("data-home-try");
+        if ($("productSearch")) $("productSearch").value = t;
+        searchByName(t);
+      });
+    });
+
     console.log("TrueMark consumer UI ready.");
+
+    /* PWA install prompt */
+    var deferredInstall = null;
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      deferredInstall = e;
+      var bar = $("installBar");
+      if (bar) bar.hidden = false;
+    });
+    var installBtn = $("installAppBtn");
+    if (installBtn) {
+      installBtn.addEventListener("click", function () {
+        if (deferredInstall) {
+          deferredInstall.prompt();
+          deferredInstall.userChoice.finally(function () {
+            deferredInstall = null;
+            if ($("installBar")) $("installBar").hidden = true;
+          });
+        } else {
+          showToast("Use browser menu → Install app / Add to Home Screen");
+        }
+      });
+    }
+    var installDismiss = $("installDismiss");
+    if (installDismiss) {
+      installDismiss.addEventListener("click", function () {
+        if ($("installBar")) $("installBar").hidden = true;
+        try { sessionStorage.setItem("tm_install_dismissed", "1"); } catch (e) {}
+      });
+    }
+    try {
+      if (sessionStorage.getItem("tm_install_dismissed") === "1" && $("installBar")) {
+        $("installBar").hidden = true;
+      }
+    } catch (e) {}
   });
 
   /* Splash */
