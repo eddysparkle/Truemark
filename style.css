@@ -3662,3 +3662,159 @@ body.drawer-open {
   scroll-margin-top: 80px;
   scroll-margin-bottom: 100px;
 }
+
+
+/* ========== Continuous info ticker (under banner) ========== */
+.tm-ticker {
+  margin: 10px 0 4px;
+  overflow: hidden;
+  width: 100%;
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+
+.tm-ticker-track {
+  display: flex;
+  width: max-content;
+  gap: 0;
+  animation: tmTickerScroll 42s linear infinite;
+  will-change: transform;
+}
+
+.tm-ticker:hover .tm-ticker-track,
+.tm-ticker:focus-within .tm-ticker-track {
+  animation-play-state: paused;
+}
+
+.tm-ticker-group {
+  display: flex;
+  gap: 12px;
+  padding: 4px 8px;
+}
+
+.tm-ticker-card {
+  flex: 0 0 auto;
+  width: min(72vw, 260px);
+  padding: 14px 16px;
+  border-radius: 16px;
+  text-decoration: none;
+  color: inherit;
+  background:
+    linear-gradient(145deg, #ffffff 0%, #f3faf6 100%);
+  border: 1px solid rgba(8, 122, 80, 0.14);
+  box-shadow:
+    0 10px 28px rgba(8, 60, 40, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tm-ticker-card:active {
+  transform: scale(0.98);
+}
+
+.tm-ticker-kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #0b6e4f;
+}
+
+.tm-ticker-card strong {
+  font-size: 0.95rem;
+  color: #12352a;
+  line-height: 1.25;
+}
+
+.tm-ticker-card span:last-child {
+  font-size: 0.78rem;
+  color: #5a6f66;
+  line-height: 1.35;
+}
+
+@keyframes tmTickerScroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-ticker-track {
+    animation: none;
+    flex-wrap: wrap;
+    width: 100%;
+    justify-content: center;
+  }
+  .tm-ticker-group:last-child {
+    display: none;
+  }
+}
+
+/* ========== Bottom discover grid — fills empty gap ========== */
+.tm-discover {
+  margin: 8px 0 28px;
+  padding: 18px 16px 20px;
+  border-radius: 20px;
+  background:
+    radial-gradient(800px 200px at 10% 0%, rgba(46, 229, 157, 0.08), transparent 55%),
+    #fff;
+  border: 1px solid #d7ebe2;
+  box-shadow: 0 12px 32px rgba(11, 110, 79, 0.06);
+}
+
+.tm-discover h2 {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+  color: #0b6e4f;
+}
+
+.tm-discover-lead {
+  margin: 0 0 14px;
+  font-size: 0.88rem;
+  color: #5a6f66;
+}
+
+.tm-discover-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.tm-discover-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 12px;
+  border-radius: 14px;
+  text-decoration: none;
+  color: inherit;
+  background: #f6fbf8;
+  border: 1px solid #e0efe7;
+  min-height: 72px;
+}
+
+.tm-discover-card strong {
+  font-size: 0.88rem;
+  color: #12352a;
+}
+
+.tm-discover-card span {
+  font-size: 0.75rem;
+  color: #6a7f74;
+  line-height: 1.3;
+}
+
+.tm-discover-card:active {
+  background: #e8f5ef;
+}
+
+@media (min-width: 560px) {
+  .tm-discover-grid {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .tm-ticker-card {
+    width: 240px;
+  }
+}
