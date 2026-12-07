@@ -8,6 +8,11 @@
     return document.getElementById(id);
   }
 
+  function isDrawerOpen() {
+    const drawer = $("sideDrawer");
+    return !!(drawer && drawer.classList.contains("open"));
+  }
+
   function openDrawer() {
     const drawer = $("sideDrawer");
     const backdrop = $("drawerBackdrop");
@@ -19,7 +24,11 @@
       backdrop.hidden = false;
       backdrop.classList.add("open");
     }
-    if (toggle) toggle.setAttribute("aria-expanded", "true");
+    if (toggle) {
+      toggle.setAttribute("aria-expanded", "true");
+      toggle.setAttribute("aria-label", "Close menu");
+      toggle.classList.add("is-open");
+    }
     document.body.classList.add("drawer-open");
     refreshDrawerAccount();
   }
@@ -35,8 +44,17 @@
       backdrop.classList.remove("open");
       backdrop.hidden = true;
     }
-    if (toggle) toggle.setAttribute("aria-expanded", "false");
+    if (toggle) {
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.setAttribute("aria-label", "Open menu");
+      toggle.classList.remove("is-open");
+    }
     document.body.classList.remove("drawer-open");
+  }
+
+  function toggleDrawer() {
+    if (isDrawerOpen()) closeDrawer();
+    else openDrawer();
   }
 
   async function refreshDrawerAccount() {
@@ -93,7 +111,11 @@
     const signIn = $("drawerSignIn");
     const scan = $("drawerScan");
 
-    if (toggle) toggle.addEventListener("click", openDrawer);
+    if (toggle) toggle.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleDrawer();
+    });
     if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
     if (backdrop) backdrop.addEventListener("click", closeDrawer);
 
