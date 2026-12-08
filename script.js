@@ -448,6 +448,13 @@
   }
 
   /* ---------- Results ---------- */
+  function barcodeForDisplay(value, product) {
+    var v = String(value || (product && (product.barcode || product.gtin)) || "").trim();
+    // Only treat pure digit GTINs/UPCs as barcodes — never a brand or product name
+    if (/^\d{8,14}$/.test(v)) return v;
+    return "";
+  }
+
   function displayProduct(product, barcode, sources, options) {
     const scanResult = $("scanResult");
     if (!scanResult) return;
@@ -461,7 +468,7 @@
       ["Brand", brand],
       ["Category", product.categories || product.category || ""],
       ["Quantity", product.quantity || ""],
-      ["Barcode", barcode || product.barcode || ""]
+      ["Barcode", barcodeForDisplay(barcode, product) || "Not listed for this record"]
     ];
 
     let fieldsHtml = fields
@@ -659,7 +666,7 @@
             image_url: p.image_url,
             barcode: p.barcode
           },
-          p.barcode || q,
+          barcodeForDisplay(p.barcode) || "",
           data.sources || [{ name: "TrueMark search" }],
           { fromSearch: true, manufacturerRegistered: p.confidence === "manufacturer_registered" }
         );
@@ -697,7 +704,7 @@
                 image_url: p.image_url,
                 barcode: p.barcode
               },
-              p.barcode || q,
+              barcodeForDisplay(p.barcode) || "",
               [{ name: "TrueMark search" }],
               { fromSearch: true, manufacturerRegistered: p.confidence === "manufacturer_registered" }
             );
