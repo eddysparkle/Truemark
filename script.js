@@ -294,6 +294,33 @@
     );
   }
 
+  function statusRibbonHtml(kindOrApi) {
+    var map = {
+      authenticated: { cls: "tm-ribbon-green", title: "GREEN — Verified authentic", sub: "Manufacturer-backed unit authentication succeeded. Still compare the physical pack." },
+      regulatory_verified: { cls: "tm-ribbon-green-soft", title: "GREEN — Registration confirmed", sub: "Regulatory registration evidence only — not unit authenticity." },
+      information_matched: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Catalogue or index match. Does not prove this pack is genuine." },
+      catalogue_match: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Catalogue or index match. Does not prove this pack is genuine." },
+      match: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Catalogue or index match. Does not prove this pack is genuine." },
+      manufacturer: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Manufacturer-listed on TrueMark. Not a unit authenticity certificate." },
+      caution: { cls: "tm-ribbon-yellow", title: "YELLOW — Caution", sub: "Incomplete or conflicting signals. Check the physical pack." },
+      needs_check: { cls: "tm-ribbon-yellow", title: "YELLOW — Caution", sub: "Further checks required on the pack and official portals." },
+      high_risk: { cls: "tm-ribbon-red", title: "RED — High risk", sub: "Serious concern signals (e.g. recall or invalid credentials)." },
+      unverified: { cls: "tm-ribbon-grey", title: "GREY — Unverified", sub: "Insufficient information. Missing from a database is not proof of counterfeit." },
+      missing: { cls: "tm-ribbon-grey", title: "GREY — Unverified", sub: "Not identified yet. Try label photo, NAFDAC number, or report." },
+      auth: { cls: "tm-ribbon-green", title: "GREEN — Verified authentic", sub: "Unit authentication code path." },
+      portal: { cls: "tm-ribbon-yellow", title: "YELLOW — Caution", sub: "Complete the check on the official regulator portal." }
+    };
+    var m = map[kindOrApi] || map.unverified;
+    if (kindOrApi && kindOrApi.classification) {
+      m = map[kindOrApi.classification] || map[kindOrApi.status] || m;
+      if (kindOrApi.classification_label) m = { cls: m.cls, title: kindOrApi.classification_label, sub: kindOrApi.classification_meaning || m.sub };
+    }
+    return (
+      '<div class="tm-status-ribbon ' + m.cls + '" role="status">' +
+      "<strong>" + m.title + "</strong><span>" + m.sub + "</span></div>"
+    );
+  }
+
   function nextStepActionsHtml(opts) {
     opts = opts || {};
     return (
@@ -465,7 +492,9 @@
       : "Catalogue";
 
     scanResult.hidden = false;
+    const ribbonPayload = options.apiClassification || (options.manufacturerRegistered ? "manufacturer" : "information_matched");
     scanResult.innerHTML =
+      statusRibbonHtml(ribbonPayload) +
       '<span class="result-check">✓</span>' +
       "<h3>Product information found</h3>" +
       imageHtml +
@@ -506,6 +535,7 @@
     openScanner();
     scanResult.hidden = false;
     scanResult.innerHTML =
+      statusRibbonHtml("missing") +
       '<div class="tm-notfound">' +
       "<h3>Not in catalogue yet</h3>" +
       "<p><strong>You searched:</strong> " +
@@ -573,7 +603,14 @@
         },
         barcode,
         data.sources || [],
-        { manufacturerRegistered: !!(p.confidence === "manufacturer_registered") }
+        {
+          manufacturerRegistered: !!(p.confidence === "manufacturer_registered"),
+          apiClassification: {
+            classification: data.classification || (data.status === "catalogue_match" ? "information_matched" : data.status),
+            classification_label: data.classification_label,
+            classification_meaning: data.classification_meaning || data.message
+          }
+        }
       );
     } catch (e) {
       showNotFound(barcode, e.message || "Product lookup unavailable");
