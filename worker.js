@@ -348,39 +348,39 @@ function requireDatabase(env) {
 const CLASSIFICATION = {
   authenticated: {
     key: 'authenticated',
-    label: 'Authenticated',
+    label: 'GREEN — Verified authentic',
     severity: 0,
-    meaning: 'Individual-pack authenticity was confirmed by a manufacturer-backed or authoritative authentication system.'
+    meaning: 'Individual-pack authenticity was confirmed by a manufacturer-backed authentication code or equivalent unit credential. A barcode match alone never yields this status.'
   },
   regulatory_verified: {
     key: 'regulatory_verified',
-    label: 'Regulatory verified',
+    label: 'GREEN — Registration confirmed',
     severity: 1,
-    meaning: 'Applicable regulatory registration or authorisation was confirmed. This does not authenticate the physical pack.'
+    meaning: 'Applicable regulatory registration was confirmed via an authorised source. This does not prove the physical unit in hand is genuine.'
   },
   information_matched: {
     key: 'information_matched',
-    label: 'Information matched',
+    label: 'BLUE — Product identified',
     severity: 2,
-    meaning: 'Product information matches a reliable public or indexed record. Individual-pack authenticity is unconfirmed.'
+    meaning: 'Product information matches a catalogue or indexed record. Individual-pack authenticity is unconfirmed.'
   },
   caution: {
     key: 'caution',
-    label: 'Caution',
+    label: 'YELLOW — Caution',
     severity: 3,
-    meaning: 'Information is incomplete or inconsistent. Further checks on the physical pack are required.'
+    meaning: 'Information is incomplete, conflicting, or requires further checks on the physical pack.'
   },
   high_risk: {
     key: 'high_risk',
-    label: 'High risk',
+    label: 'RED — High risk',
     severity: 4,
-    meaning: 'Strong evidence of a recall, safety issue, or other serious concern was found for related product records.'
+    meaning: 'Strong evidence of a recall, compromised credential, invalid authentication, or other serious concern.'
   },
   unverified: {
     key: 'unverified',
-    label: 'Unverified',
+    label: 'GREY — Unverified',
     severity: 2,
-    meaning: 'There is insufficient reliable information to establish the product status. This is not proof of counterfeit.'
+    meaning: 'Insufficient reliable information. Missing from catalogues is not proof of counterfeit.'
   }
 };
 
