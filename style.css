@@ -4114,3 +4114,111 @@ body.drawer-open {
   padding: 4px 8px;
 }
 .tm-notfound h3 { margin-top: 0; }
+
+/* Competitive edge positioning */
+.tm-edge {
+  margin: 0 0 16px;
+  padding: 16px;
+  border-radius: 20px;
+  background:
+    radial-gradient(600px 180px at 0% 0%, rgba(52, 211, 153, 0.16), transparent 55%),
+    linear-gradient(165deg, #071510 0%, #0b2a1f 55%, #0a1c16 100%);
+  color: #e8fff5;
+  border: 1px solid rgba(126, 231, 186, 0.22);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
+}
+.tm-edge-kicker {
+  margin: 0 0 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6ee7b7;
+}
+.tm-edge h2 {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+  line-height: 1.35;
+  font-weight: 800;
+  color: #fff;
+}
+.tm-edge-points {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tm-edge-points li {
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: rgba(232, 255, 245, 0.92);
+  padding-left: 14px;
+  position: relative;
+}
+.tm-edge-points li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.45em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+}
+.tm-edge-points strong { color: #fff; }
+
+/* Result status ribbons (VerifyNG-like clarity, multi-tier truth) */
+.tm-status-ribbon {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  margin: 0 0 12px;
+  border: 1px solid transparent;
+}
+.tm-status-ribbon strong {
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+.tm-status-ribbon span {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  opacity: 0.92;
+}
+.tm-status-match {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+.tm-status-mfr {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+  color: #3730a3;
+}
+.tm-status-miss {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+.tm-status-auth {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #14532d;
+}
+.tm-status-portal {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+/* 9.1 classification ribbons */
+.tm-ribbon-green { background: #052e1c; color: #ecfdf5; border: 1px solid #34d399; }
+.tm-ribbon-green strong { color: #6ee7b7; }
+.tm-ribbon-green-soft { background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; }
+.tm-ribbon-blue { background: #eff6ff; color: #1e3a8a; border: 1px solid #93c5fd; }
+.tm-ribbon-yellow { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; }
+.tm-ribbon-red { background: #fef2f2; color: #991b1b; border: 1px solid #fca5a5; }
+.tm-ribbon-grey { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
