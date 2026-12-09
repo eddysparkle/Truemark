@@ -3695,7 +3695,7 @@ body.drawer-open {
   flex: 0 0 auto;
   width: min(82vw, 300px);
   min-height: 128px;
-  padding: 16px 16px 16px 18px;
+  padding: 16px 14px 16px 16px;
   border-radius: 22px;
   text-decoration: none;
   color: #fff;
@@ -3703,13 +3703,13 @@ body.drawer-open {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   box-shadow:
     0 14px 36px rgba(15, 40, 30, 0.16),
     0 1px 0 rgba(255, 255, 255, 0.25) inset;
   border: 1px solid rgba(255, 255, 255, 0.18);
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -3780,18 +3780,32 @@ body.drawer-open {
 
 .tm-card-icon {
   position: relative;
-  z-index: 1;
-  width: 72px;
-  height: 72px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.18));
+  z-index: 2;
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  min-height: 64px;
+  flex: 0 0 64px;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  overflow: visible;
 }
 
 .tm-card-icon svg {
-  width: 68px;
-  height: 68px;
+  width: 40px !important;
+  height: 40px !important;
+  max-width: 40px;
+  max-height: 40px;
+  display: block !important;
+  flex-shrink: 0;
+}
+
+.tm-ticker-card::after {
+  z-index: 0;
 }
 
 /* Colour themes */
