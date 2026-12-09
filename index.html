@@ -39,6 +39,47 @@
     </div>
   </div>
 
+
+  <!-- First-launch onboarding (new installs only) -->
+  <div id="onboarding" class="onboarding" hidden aria-hidden="true">
+    <div class="ob-slides" id="obSlides">
+      <section class="ob-slide is-active" data-ob="0" style="--ob-bg: linear-gradient(160deg, rgba(6,20,16,.72), rgba(8,40,30,.78)), url('https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=1200&q=80') center/cover;">
+        <div class="ob-content">
+          <p class="ob-brand">TrueMark</p>
+          <h1>Protect yourself by checking products before you buy or use them</h1>
+          <p class="ob-sub">Scan barcodes, read labels, and open official safety links — free for shoppers.</p>
+        </div>
+      </section>
+      <section class="ob-slide" data-ob="1" style="--ob-bg: linear-gradient(160deg, rgba(6,18,28,.72), rgba(10,40,50,.8)), url('https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=1200&q=80') center/cover;">
+        <div class="ob-content">
+          <p class="ob-brand">Know what you’re buying</p>
+          <h1>Works even when there is no special brand code on the pack</h1>
+          <p class="ob-sub">Search by name, scan a barcode, or photograph the label. We show evidence — not marketing claims.</p>
+        </div>
+      </section>
+      <section class="ob-slide" data-ob="2" style="--ob-bg: linear-gradient(160deg, rgba(10,30,20,.75), rgba(6,40,28,.82)), url('https://images.unsplash.com/photo-1556740749-887f6717d7e4?w=1200&q=80') center/cover;">
+        <div class="ob-content">
+          <p class="ob-brand">Scan before you buy</p>
+          <h1>Catalogue matches are not a “genuine” stamp</h1>
+          <p class="ob-sub">TrueMark identifies product information and guides official checks. Unit authenticity needs a manufacturer code when available.</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="ob-top">
+      <div class="ob-dots" id="obDots" role="tablist" aria-label="Onboarding steps">
+        <button type="button" class="ob-dot is-active" data-ob-dot="0" aria-label="Slide 1"></button>
+        <button type="button" class="ob-dot" data-ob-dot="1" aria-label="Slide 2"></button>
+        <button type="button" class="ob-dot" data-ob-dot="2" aria-label="Slide 3"></button>
+      </div>
+    </div>
+
+    <div class="ob-actions">
+      <button type="button" class="ob-btn ob-btn-ghost" id="obGetStarted">Get Started</button>
+      <button type="button" class="ob-btn ob-btn-primary" id="obLogin">Log In</button>
+    </div>
+  </div>
+
   <header class="topbar" role="banner">
     <div class="topbar-slot topbar-slot-start">
       <button type="button" class="menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false" aria-controls="sideDrawer">
