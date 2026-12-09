@@ -1568,10 +1568,30 @@
   /* Splash */
 
   /* ---------- First-launch onboarding ---------- */
-  var OB_KEY = "truemark_onboarding_v1";
+  /*
+   * TWA/APK note: uninstalling the Android app does NOT clear Chrome
+   * localStorage for eddysparkle.github.io — the same origin is shared.
+   * Bump OB_KEY when you need every user to see onboarding again.
+   */
+  var OB_KEY = "truemark_onboarding_v3";
+  var OB_FORCE_QS = "welcome";
+
+  function isStandaloneApp() {
+    try {
+      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
+      if (window.matchMedia && window.matchMedia("(display-mode: fullscreen)").matches) return true;
+      if (window.navigator.standalone === true) return true; // iOS Safari Add to Home
+      // TWA / installed related apps often use standalone
+      if (document.referrer && /android-app:\/\//i.test(document.referrer)) return true;
+    } catch (e) {}
+    return false;
+  }
 
   function shouldShowOnboarding() {
     try {
+      var params = new URLSearchParams(window.location.search || "");
+      if (params.get(OB_FORCE_QS) === "1" || params.get("onboarding") === "1") return true;
+      if (window.location.hash === "#onboarding" || window.location.hash === "#welcome") return true;
       return localStorage.getItem(OB_KEY) !== "1";
     } catch (e) {
       return true;
@@ -1581,6 +1601,14 @@
   function markOnboardingDone() {
     try {
       localStorage.setItem(OB_KEY, "1");
+      // Clean force query so refresh does not loop
+      if (window.history && window.history.replaceState) {
+        var u = new URL(window.location.href);
+        u.searchParams.delete(OB_FORCE_QS);
+        u.searchParams.delete("onboarding");
+        if (u.hash === "#onboarding" || u.hash === "#welcome") u.hash = "";
+        window.history.replaceState({}, "", u.pathname + u.search + u.hash);
+      }
     } catch (e) {}
   }
 
@@ -1594,13 +1622,23 @@
 
   function showOnboarding() {
     var el = $("onboarding");
-    if (!el) return;
+    if (!el) {
+      console.warn("TrueMark: onboarding element missing");
+      return;
+    }
     el.hidden = false;
+    el.removeAttribute("hidden");
     el.setAttribute("aria-hidden", "false");
     document.body.classList.add("onboarding-open");
+    // Ensure onboarding sits above everything
+    el.style.display = "flex";
+    el.style.zIndex = "10000";
+
     var i = 0;
     var slides = el.querySelectorAll(".ob-slide");
     var dots = el.querySelectorAll("[data-ob-dot]");
+    if (!slides.length) return;
+
     function go(n) {
       i = (n + slides.length) % slides.length;
       slides.forEach(function (s, idx) {
@@ -1610,58 +1648,55 @@
         d.classList.toggle("is-active", idx === i);
       });
     }
+    go(0);
+
     dots.forEach(function (d) {
-      d.addEventListener("click", function () {
+      d.onclick = function () {
         go(Number(d.getAttribute("data-ob-dot")) || 0);
-      });
+      };
     });
-    // auto-advance
-    var timer = setInterval(function () {
-      if (el.hidden) {
-        clearInterval(timer);
+
+    if (showOnboarding._timer) clearInterval(showOnboarding._timer);
+    showOnboarding._timer = setInterval(function () {
+      if (el.hidden || el.getAttribute("aria-hidden") === "true") {
+        clearInterval(showOnboarding._timer);
         return;
       }
       go(i + 1);
     }, 4500);
-    // swipe
+
     var startX = 0;
-    el.addEventListener(
-      "touchstart",
-      function (e) {
-        if (e.touches && e.touches[0]) startX = e.touches[0].clientX;
-      },
-      { passive: true }
-    );
-    el.addEventListener(
-      "touchend",
-      function (e) {
-        if (!e.changedTouches || !e.changedTouches[0]) return;
-        var dx = e.changedTouches[0].clientX - startX;
-        if (dx > 50) go(i - 1);
-        else if (dx < -50) go(i + 1);
-      },
-      { passive: true }
-    );
+    el.ontouchstart = function (e) {
+      if (e.touches && e.touches[0]) startX = e.touches[0].clientX;
+    };
+    el.ontouchend = function (e) {
+      if (!e.changedTouches || !e.changedTouches[0]) return;
+      var dx = e.changedTouches[0].clientX - startX;
+      if (dx > 50) go(i - 1);
+      else if (dx < -50) go(i + 1);
+    };
+
     var gs = $("obGetStarted");
     var li = $("obLogin");
     if (gs) {
-      gs.addEventListener("click", function () {
+      gs.onclick = function () {
         markOnboardingDone();
         hideOnboarding();
-        clearInterval(timer);
-      });
+        el.style.display = "none";
+        if (showOnboarding._timer) clearInterval(showOnboarding._timer);
+      };
     }
     if (li) {
-      li.addEventListener("click", function () {
+      li.onclick = function () {
         markOnboardingDone();
         hideOnboarding();
-        clearInterval(timer);
+        el.style.display = "none";
+        if (showOnboarding._timer) clearInterval(showOnboarding._timer);
         var profile = $("profileIcon");
         if (profile) profile.click();
-      });
+      };
     }
   }
-
 
   function hideSplash() {
     const el = $("appSplash");
@@ -1670,11 +1705,14 @@
       el.setAttribute("aria-hidden", "true");
       setTimeout(function () {
         if (el.parentNode) el.parentNode.removeChild(el);
-      }, 600);
+      }, 500);
     }
+    // Always evaluate onboarding after splash (TWA + browser)
     setTimeout(function () {
-      if (shouldShowOnboarding()) showOnboarding();
-    }, 650);
+      if (shouldShowOnboarding()) {
+        showOnboarding();
+      }
+    }, 200);
   }
   window.addEventListener("load", function () {
     setTimeout(hideSplash, 1500);
