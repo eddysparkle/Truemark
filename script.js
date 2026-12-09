@@ -412,6 +412,15 @@
     if (!modal) return;
     modal.classList.add("open");
     modal.setAttribute("aria-hidden", "false");
+    modal.scrollTop = 0;
+    // Keep dialog in the visual viewport (fixes “camera under the page”)
+    try {
+      modal.scrollIntoView({ block: "start" });
+    } catch (e) {}
+    var box = modal.querySelector(".scanner-box");
+    if (box) {
+      box.scrollTop = 0;
+    }
   }
 
   function closeScanner() {
@@ -423,6 +432,11 @@
   }
 
   function stopCamera() {
+    var modal = $("scannerModal");
+    if (modal) modal.classList.remove("scanning");
+    document.querySelectorAll(".scan-ui-collapsed").forEach(function (el) {
+      el.classList.remove("scan-ui-collapsed");
+    });
     if (html5QrCode && cameraRunning) {
       html5QrCode
         .stop()
@@ -430,6 +444,8 @@
         .finally(function () {
           cameraRunning = false;
         });
+    } else {
+      cameraRunning = false;
     }
   }
 
@@ -949,34 +965,108 @@
   /* ---------- Camera barcode ---------- */
   async function startBarcodeCamera() {
     const status = $("scannerStatus");
+    const modal = $("scannerModal");
+    const reader = $("reader");
+
     if (typeof Html5Qrcode === "undefined") {
       if (status) status.textContent = "Barcode library not loaded. Use search or label photo.";
       return;
     }
+
+    // Bring scanner to top of viewport and focus the camera area
+    if (modal) {
+      modal.classList.add("open", "scanning");
+      modal.setAttribute("aria-hidden", "false");
+      modal.scrollTop = 0;
+    }
+
+    // Collapse forms so the camera is not buried under the page
+    document.querySelectorAll(".scanner-box .manual-nafdac, .scanner-box .scanner-description, .scanner-box .scan-options").forEach(function (el) {
+      el.classList.add("scan-ui-collapsed");
+    });
+
+    if (reader) {
+      reader.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
     try {
+      if (cameraRunning && html5QrCode) {
+        if (status) status.textContent = "Point at a barcode — hold steady";
+        if (reader) reader.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+
       if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
-      if (status) status.textContent = "Starting camera…";
+      if (status) status.textContent = "Opening camera…";
+
+      var w = Math.min(window.innerWidth || 320, 420);
+      var boxW = Math.max(220, Math.floor(w * 0.72));
+      var boxH = Math.max(120, Math.floor(boxW * 0.55));
+
       await html5QrCode.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 240, height: 140 } },
+        { facingMode: { exact: "environment" } },
+        {
+          fps: 18,
+          qrbox: function (viewW, viewH) {
+            var qw = Math.floor(Math.min(viewW * 0.85, 320));
+            var qh = Math.floor(Math.min(viewH * 0.45, 180));
+            return { width: Math.max(200, qw), height: Math.max(100, qh) };
+          },
+          aspectRatio: 1.333,
+          disableFlip: false
+        },
         function (decoded) {
-          stopCamera();
           lookupBarcode(decoded);
-        }
+          stopCamera();
+        },
+        function () {}
       );
       cameraRunning = true;
-      if (status) status.textContent = "Point at a barcode";
-    } catch (e) {
-      var msg = (e && e.message) ? String(e.message) : "";
-      if (status) {
-        status.textContent =
-          /Permission|NotAllowed|NotSupported/i.test(msg)
-            ? "Camera permission denied. Allow camera for this site, or use label photo / search."
-            : "Camera unavailable — use Photograph product label or search by name.";
+      if (status) status.textContent = "Point at the barcode — fill the frame, hold steady";
+      // After video mounts, pin camera into view
+      setTimeout(function () {
+        if (reader) reader.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (modal) modal.scrollTop = 0;
+      }, 350);
+    } catch (e1) {
+      // Fallback without exact environment constraint (some phones reject exact)
+      try {
+        if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          {
+            fps: 16,
+            qrbox: { width: 260, height: 140 },
+            aspectRatio: 1.333
+          },
+          function (decoded) {
+            lookupBarcode(decoded);
+            stopCamera();
+          },
+          function () {}
+        );
+        cameraRunning = true;
+        if (status) status.textContent = "Point at the barcode — fill the frame, hold steady";
+        setTimeout(function () {
+          if (reader) reader.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 350);
+      } catch (e) {
+        var msg = e && e.message ? String(e.message) : "";
+        if (modal) modal.classList.remove("scanning");
+        document.querySelectorAll(".scan-ui-collapsed").forEach(function (el) {
+          el.classList.remove("scan-ui-collapsed");
+        });
+        if (status) {
+          status.textContent =
+            /Permission|NotAllowed|NotSupported/i.test(msg)
+              ? "Camera permission denied. Allow camera for this site, or use label photo / search."
+              : "Camera unavailable — use Photograph product label or search by name.";
+        }
+        if (typeof showToast === "function") showToast("Camera could not start");
       }
-      if (typeof showToast === "function") showToast("Camera could not start");
     }
   }
+
 
   /* ---------- Alerts ---------- */
   async function loadSafetyAlerts() {
