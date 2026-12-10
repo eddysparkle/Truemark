@@ -1930,7 +1930,40 @@
     var gs = $("obGetStarted");
     var li = $("obLogin");
     if (gs) {
+      gs.textContent = "Get Started";
       gs.onclick = function () {
+        markOnboardingDone();
+        hideOnboarding();
+        el.style.display = "none";
+        if (showOnboarding._timer) clearInterval(showOnboarding._timer);
+        // Open registration form for new prospects
+        setTimeout(function () {
+          if (typeof window.trueMarkOpenAuth === "function") {
+            window.trueMarkOpenAuth("signup");
+          } else {
+            var modal = $("authModal");
+            if (modal) {
+              modal.classList.add("open");
+              modal.setAttribute("aria-hidden", "false");
+            }
+            var title = $("authTitle");
+            var submit = $("authSubmit");
+            var nameRow = $("authNameRow");
+            var switchBtn = $("authSwitch");
+            if (title) title.textContent = "Create your TrueMark account";
+            if (submit) {
+              submit.textContent = "Create account";
+              submit.dataset.mode = "signup";
+            }
+            if (nameRow) nameRow.hidden = false;
+            if (switchBtn) switchBtn.textContent = "Already have an account? Log in";
+          }
+        }, 200);
+      };
+    }
+    var sk = $("obSkip");
+    if (sk) {
+      sk.onclick = function () {
         markOnboardingDone();
         hideOnboarding();
         el.style.display = "none";
@@ -1938,13 +1971,20 @@
       };
     }
     if (li) {
+      li.textContent = "Log In";
       li.onclick = function () {
         markOnboardingDone();
         hideOnboarding();
         el.style.display = "none";
         if (showOnboarding._timer) clearInterval(showOnboarding._timer);
-        var profile = $("profileIcon");
-        if (profile) profile.click();
+        setTimeout(function () {
+          if (typeof window.trueMarkOpenAuth === "function") {
+            window.trueMarkOpenAuth("login");
+          } else {
+            var profile = $("profileIcon");
+            if (profile) profile.click();
+          }
+        }, 200);
       };
     }
   }
