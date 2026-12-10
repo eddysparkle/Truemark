@@ -4792,3 +4792,59 @@ body.onboarding-open {
 }
 /* Hide legacy bulky evidence panel if any remains */
 .evidence-panel { display: none !important; }
+
+
+/* Final professional empty + result polish */
+.tm-result-empty .tm-empty-kicker {
+  margin: 8px 0 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6a7f74;
+}
+.tm-result-empty h3 {
+  margin: 6px 0 8px;
+  font-size: 1.05rem;
+}
+.tm-empty-body { padding: 4px 2px 0; }
+.tm-empty-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+.tm-empty-actions button {
+  min-height: 44px;
+  border-radius: 12px;
+  font-weight: 800;
+  font-size: 0.82rem;
+}
+.tm-try-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.tm-chip {
+  border: 1px solid #d5e5dc;
+  background: #fff;
+  color: #0b6e4f;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.scanner-modal .scan-result {
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.tm-result-card {
+  animation: tmFadeUp 0.28s ease;
+}
+@keyframes tmFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
