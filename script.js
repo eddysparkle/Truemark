@@ -566,85 +566,156 @@
   }
 
   function displayProduct(product, barcode, sources, options) {
+    options = options || {};
     const scanResult = $("scanResult");
     if (!scanResult) return;
-    options = options || {};
-    sources = sources || [];
 
-    const name = product.product_name || product.name || "Product";
+    sources = Array.isArray(sources) ? sources : [];
+    // Dedupe source names
+    const seenSrc = {};
+    sources = sources.filter(function (s) {
+      const n = (s && (s.name || s.key)) || "Source";
+      if (seenSrc[n]) return false;
+      seenSrc[n] = 1;
+      return true;
+    });
+
+    let code =
+      barcodeForDisplay(barcode) ||
+      barcodeForDisplay(product.barcode) ||
+      barcodeForDisplay(product.code) ||
+      barcodeForDisplay(String(product.id || "").replace(/^off_/i, ""));
+
+    const name =
+      product.product_name ||
+      product.name ||
+      "Product";
     const brand = product.brands || product.brand || "";
+    const category = product.categories || product.category || "";
+    const quantity =
+      product.quantity ||
+      product.strength_or_size ||
+      (name.match(/\b\d+\s?(g|kg|ml|l|cl|oz|mg|%)\b/i) || [])[0] ||
+      "";
+    const image = product.image_url || product.image || "";
+    const ingredients = product.ingredients || product.ingredients_text || "";
+    const manufacturer = product.manufacturer || product.manufacturing_places || "";
+    const countries = product.countries || product.country_of_origin || product.countries_listed || "";
+    const packaging = product.packaging || "";
+    const nutriscore = product.nutriscore || product.nutrition_grades || "";
+    const sourceUrl = product.source_url || "";
+    const report = options.report || options.intelligence_report || null;
+
+    const ribbonPayload = options.apiClassification || options;
+    const mfgReg = !!options.manufacturerRegistered;
+
     const fields = [
       ["Product", name],
       ["Brand", brand],
-      ["Category", product.categories || product.category || ""],
-      ["Quantity", product.quantity || ""],
-      ["Barcode", barcodeForDisplay(barcode, product) || "Not listed for this record"]
-    ];
+      ["Category", category],
+      ["Quantity / size", quantity],
+      ["Manufacturer", manufacturer],
+      ["Countries", countries],
+      ["Packaging", packaging],
+      ["Nutri-Score", nutriscore ? String(nutriscore).toUpperCase() : ""],
+      ["Barcode", code]
+    ].filter(function (row) {
+      return row[1] && String(row[1]).trim() && String(row[1]) !== "Not provided";
+    });
 
-    let fieldsHtml = fields
-      .map(function (pair) {
-        return (
-          "<p><strong>" +
-          escapeHTML(pair[0]) +
-          ":</strong> " +
-          escapeHTML(pair[1] || "Not provided") +
-          "</p>"
-        );
-      })
-      .join("");
+    let ingredientsHtml = "";
+    if (ingredients && String(ingredients).trim()) {
+      ingredientsHtml =
+        '<div class="tm-ingredients"><p class="auth-next-label">Ingredients</p><p class="tm-ingredients-text">' +
+        escapeHTML(String(ingredients).slice(0, 600)) +
+        (String(ingredients).length > 600 ? "…" : "") +
+        "</p></div>";
+    }
 
-    const image = product.image_url || "";
-    const imageOk =
-      typeof image === "string" &&
-      image.length > 20 &&
-      (/^https?:\/\//i.test(image) || /^data:image\//i.test(image));
-    const imageHtml = imageOk
-      ? '<img src="' +
+    const qSearch = encodeURIComponent((brand ? brand + " " : "") + name);
+    const buyHtml =
+      '<div class="tm-buy-row">' +
+      '<p class="auth-next-label">Find sellers (compare the physical pack)</p>' +
+      '<div class="tm-buy-chips">' +
+      '<a class="chip-btn" target="_blank" rel="noopener noreferrer" href="https://www.jumia.com.ng/catalog/?q=' +
+      qSearch +
+      '">Jumia</a>' +
+      '<a class="chip-btn" target="_blank" rel="noopener noreferrer" href="https://www.konga.com/search?search=' +
+      qSearch +
+      '">Konga</a>' +
+      '<a class="chip-btn" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?tbm=shop&q=' +
+      qSearch +
+      '">Google Shopping</a>' +
+      (sourceUrl
+        ? '<a class="chip-btn" target="_blank" rel="noopener noreferrer" href="' +
+          escapeHTML(sourceUrl) +
+          '">Catalogue page</a>'
+        : "") +
+      "</div>" +
+      '<p class="buy-note">Shopping links help you locate listings. They do not prove a listing is genuine.</p>' +
+      "</div>";
+
+    const imageHtml = image
+      ? '<div class="tm-product-hero"><img src="' +
         escapeHTML(image) +
-        '" alt="" style="width:140px;max-height:150px;object-fit:contain;margin:12px auto;display:block;" onerror="this.style.display=\'none\'">'
+        '" alt="' +
+        escapeHTML(name) +
+        '" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.style.display=\'none\'"></div>'
       : "";
 
-    const sourceNames = sources.length
-      ? sources.map(function (s) { return (s && s.name) || "Catalogue"; }).join(", ")
-      : "Catalogue";
-
     scanResult.hidden = false;
-    const ribbonPayload = options.apiClassification || (options.manufacturerRegistered ? "manufacturer" : "information_matched");
     scanResult.innerHTML =
       statusRibbonHtml(ribbonPayload) +
-      '<span class="result-check">✓</span>' +
       "<h3>Product information found</h3>" +
       imageHtml +
       '<div class="product-details">' +
-      fieldsHtml +
+      fields
+        .map(function (pair) {
+          return (
+            "<p><strong>" +
+            escapeHTML(pair[0]) +
+            ":</strong> " +
+            escapeHTML(pair[1]) +
+            "</p>"
+          );
+        })
+        .join("") +
       "</div>" +
+      ingredientsHtml +
       evidenceTierHtml({
         catalogue: true,
-        manufacturer: !!(options && options.manufacturerRegistered),
-        authCode: false,
-        regulatory: false
+        manufacturer: mfgReg,
+        authCode: !!(options.authVerified),
+        regulator: false
       }) +
-      '<div class="auth-card tm-result-card">' +
-      '<p class="auth-card-title">Record found · pack not authenticated</p>' +
-      '<p class="auth-card-lead">This is catalogue information. Confirm name, brand and strength on the physical pack, then use an official link.</p>' +
-      '<div class="auth-actions official-verify-actions">' +
-      '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://registration.nafdac.gov.ng/">NAPAMS →</button>' +
-      '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://www.nafdac.gov.ng/">NAFDAC →</button>' +
-      '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts">FDA alerts →</button>' +
+      '<p class="tm-record-note"><strong>Record found · pack not authenticated</strong> Confirm name, brand and size on the physical pack. Use official links when a registration number is printed.</p>' +
+      '<div class="tm-official-links">' +
+      '<a href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAPAMS →</a>' +
+      '<a href="https://www.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAFDAC →</a>' +
+      '<a href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noopener noreferrer">FDA alerts →</a>' +
       "</div>" +
-      renderIntelligenceReport(options.report || options.intelligence_report) +
+      buyHtml +
+      renderIntelligenceReport(report) +
       resultActionsHtml() +
-      '<p class="buy-note">Source: ' +
-      escapeHTML(sourceNames) +
+      '<p class="result-note"><strong>Sources</strong> ' +
+      (sources.length
+        ? sources
+            .map(function (s) {
+              return escapeHTML(s.name || s.key || "Source");
+            })
+            .join(" · ")
+        : "Catalogue match") +
       "</p>" +
-      "</div>" +
       '<button id="scanAgain" class="scan-again-button" type="button">Scan another product</button>';
 
     addScanAgainButton();
-    bindNextStepActions(scanResult);
-    openScanner();
-    if ($("scannerStatus")) $("scannerStatus").textContent = "Product information retrieved.";
-    saveScan(barcode || name, name, options.fromSearch ? "Name search" : "TrueMark Worker");
+    wireResultActions(name, code);
+
+    if ($("scannerStatus")) {
+      $("scannerStatus").textContent = "Product information retrieved.";
+    }
+
+    saveScan(code || name, name, options.fromSearch ? "Name search" : "TrueMark Worker");
   }
 
   function showNotFound(query, message) {
