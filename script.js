@@ -801,12 +801,23 @@
     scanResult.innerHTML =
       statusRibbonHtml("missing") +
       '<div class="tm-notfound">' +
-      "<h3>Not in catalogue yet</h3>" +
+      "<h3>No strong catalogue match yet</h3>" +
       "<p><strong>You searched:</strong> " +
-      escapeHTML(query) +
+      escapeHTML(String(query || "")) +
       "</p>" +
-      '<p class="auth-card-lead">This does <strong>not</strong> mean the product is fake or unregistered. Coverage is limited and growing.</p>' +
-      nextStepActionsHtml({}) +
+      '<p class="auth-card-lead">' +
+      escapeHTML(
+        message ||
+          "Not found in connected catalogues yet. This does not mean the product is fake, unsafe, or unregistered."
+      ) +
+      "</p>" +
+      '<p class="tm-next-title">Best next steps for international & local products</p>' +
+      '<ul class="tm-intel-list">' +
+      "<li><strong>Scan the barcode</strong> — strongest match for global products</li>" +
+      "<li><strong>Photograph the label</strong> — extracts name, brand, NAFDAC</li>" +
+      "<li>Search the <strong>brand only</strong> (e.g. Maille, Nivea, Samsung)</li>" +
+      "</ul>" +
+      (typeof nextStepActionsHtml === "function" ? nextStepActionsHtml({}) : "") +
       '<div class="tm-try-chips"><p class="tm-next-title">Try a common search</p>' +
       ["Lonart", "Nixoderm", "Minoxidil", "Dettol", "Indomie", "Peak milk"]
         .map(function (t) {
@@ -823,7 +834,7 @@
       '<button id="scanAgain" class="scan-again-button" type="button">Close</button>' +
       "</div>";
     addScanAgainButton();
-    bindNextStepActions(scanResult);
+    if (typeof bindNextStepActions === "function") bindNextStepActions(scanResult);
     scanResult.querySelectorAll("[data-tm-try]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         const t = btn.getAttribute("data-tm-try");
