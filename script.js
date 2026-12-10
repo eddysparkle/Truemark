@@ -298,15 +298,15 @@
     var map = {
       authenticated: { cls: "tm-ribbon-green", title: "GREEN — Verified authentic", sub: "Manufacturer-backed unit authentication succeeded. Still compare the physical pack." },
       regulatory_verified: { cls: "tm-ribbon-green-soft", title: "GREEN — Registration confirmed", sub: "Regulatory registration evidence only — not unit authenticity." },
-      information_matched: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Matched a product record. Confirm the physical pack." },
-      catalogue_match: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Matched a product record. Confirm the physical pack." },
-      match: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Matched a product record. Confirm the physical pack." },
+      information_matched: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Catalogue or index match. Does not prove this pack is genuine." },
+      catalogue_match: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Catalogue or index match. Does not prove this pack is genuine." },
+      match: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Catalogue or index match. Does not prove this pack is genuine." },
       manufacturer: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Manufacturer-listed on TrueMark. Not a unit authenticity certificate." },
       caution: { cls: "tm-ribbon-yellow", title: "YELLOW — Caution", sub: "Incomplete or conflicting signals. Check the physical pack." },
       needs_check: { cls: "tm-ribbon-yellow", title: "YELLOW — Caution", sub: "Further checks required on the pack and official portals." },
       high_risk: { cls: "tm-ribbon-red", title: "RED — High risk", sub: "Serious concern signals (e.g. recall or invalid credentials)." },
-      unverified: { cls: "tm-ribbon-grey", title: "GREY — Unverified", sub: "No strong record yet — not proof of counterfeit." },
-      missing: { cls: "tm-ribbon-grey", title: "GREY — Unverified", sub: "Try barcode, label photo, or a shorter brand name." },
+      unverified: { cls: "tm-ribbon-grey", title: "GREY — Unverified", sub: "Insufficient information. Missing from a database is not proof of counterfeit." },
+      missing: { cls: "tm-ribbon-grey", title: "GREY — Unverified", sub: "Not identified yet. Try label photo, NAFDAC number, or report." },
       auth: { cls: "tm-ribbon-green", title: "GREEN — Verified authentic", sub: "Unit authentication code path." },
       portal: { cls: "tm-ribbon-yellow", title: "YELLOW — Caution", sub: "Complete the check on the official regulator portal." }
     };
@@ -673,26 +673,27 @@
     openScanner();
     scanResult.hidden = false;
     scanResult.innerHTML =
-      '<div class="tm-result-card tm-result-empty">' +
       statusRibbonHtml("missing") +
-      '<div class="tm-empty-body">' +
-      '<p class="tm-empty-kicker">No catalogue match</p>' +
-      "<h3>" +
-      escapeHTML(String(query || "Product")) +
-      "</h3>" +
-      '<p class="tm-honest-line">' +
+      '<div class="tm-notfound">' +
+      "<h3>No strong catalogue match yet</h3>" +
+      "<p><strong>You searched:</strong> " +
+      escapeHTML(String(query || "")) +
+      "</p>" +
+      '<p class="auth-card-lead">' +
       escapeHTML(
         message ||
-          "This product is not in connected catalogues yet. That does not mean it is fake or unregistered."
+          "Not found in connected catalogues yet. This does not mean the product is fake, unsafe, or unregistered."
       ) +
       "</p>" +
-      '<div class="tm-empty-actions">' +
-      '<button type="button" class="camera-button" id="nfScanBarcode">Scan barcode</button>' +
-      '<button type="button" class="label-button" id="nfLabelPhoto">Photo label</button>' +
-      "</div>" +
-      '<p class="tm-section-label">Also try</p>' +
-      '<div class="tm-try-chips">' +
-      ["Lonart", "Nivea", "Indomie", "Dettol", "Minoxidil"]
+      '<p class="tm-next-title">Best next steps for international & local products</p>' +
+      '<ul class="tm-intel-list">' +
+      "<li><strong>Scan the barcode</strong> — strongest match for global products</li>" +
+      "<li><strong>Photograph the label</strong> — extracts name, brand, NAFDAC</li>" +
+      "<li>Search the <strong>brand only</strong> (e.g. Maille, Nivea, Samsung)</li>" +
+      "</ul>" +
+      (typeof nextStepActionsHtml === "function" ? nextStepActionsHtml({}) : "") +
+      '<div class="tm-try-chips"><p class="tm-next-title">Try a common search</p>' +
+      ["Lonart", "Nixoderm", "Minoxidil", "Dettol", "Indomie", "Peak milk"]
         .map(function (t) {
           return (
             '<button type="button" class="tm-chip" data-tm-try="' +
@@ -705,12 +706,9 @@
         .join("") +
       "</div>" +
       '<button id="scanAgain" class="scan-again-button" type="button">Close</button>' +
-      "</div></div>";
+      "</div>";
     addScanAgainButton();
-    const b1 = $("nfScanBarcode");
-    if (b1) b1.onclick = function () { if ($("startCamera")) $("startCamera").click(); };
-    const b2 = $("nfLabelPhoto");
-    if (b2) b2.onclick = function () { if ($("labelScanButton")) $("labelScanButton").click(); };
+    if (typeof bindNextStepActions === "function") bindNextStepActions(scanResult);
     scanResult.querySelectorAll("[data-tm-try]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         const t = btn.getAttribute("data-tm-try");
@@ -718,12 +716,10 @@
         searchByName(t);
       });
     });
-    if ($("scannerStatus")) {
-      $("scannerStatus").textContent = "No catalogue match — try barcode or label.";
-    }
     saveScan(query, "No catalogue match found", "Search");
   }
 
+  /* ---------- API lookups ---------- */
   async function lookupBarcode(barcode) {
     const scannerStatus = $("scannerStatus");
     if (scannerStatus) scannerStatus.textContent = "Running product intelligence…";
@@ -1785,7 +1781,7 @@
         '<p class="auth-card-lead">TrueMark cannot log into NAFDAC for you. Open the official portal and search this number there.</p>' +
         '<p class="verify-cta">Tap to open official check <span class="verify-arrow">↓</span></p>' +
         '<div class="auth-actions official-verify-actions">' +
-        '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://registration.nafdac.gov.ng/">Verify on official NAPAMS →</button>' +
+        '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://registration.nafdac.gov.ng/">Open NAPAMS →</button>' +
         '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://www.nafdac.gov.ng/">Open NAFDAC website →</button>' +
         "</div>" +
         '<button type="button" class="chip-btn" id="copyNafdacReady">Copy number</button>' +
