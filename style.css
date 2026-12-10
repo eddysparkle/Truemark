@@ -4465,3 +4465,27 @@ body.onboarding-open {
   font-size: 0.84rem;
   color: #24352c;
 }
+
+.ob-skip-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(4px, env(safe-area-inset-bottom));
+  z-index: 4;
+  text-align: center;
+  margin: 0;
+  padding-bottom: 6px;
+  pointer-events: none;
+}
+.ob-actions { bottom: 36px !important; }
+.ob-skip {
+  pointer-events: auto;
+  border: none;
+  background: transparent;
+  color: rgba(255,255,255,0.85);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 8px 12px;
+}
