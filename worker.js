@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '9.2.0';
+const VERSION = '9.2.1';
 /* TrueMark Worker RELEASE CANDIDATE 9.0.0
  * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
  * placeholder barcode rejection, scored search, POST /identify multi-method engine.
@@ -1693,6 +1693,47 @@ function assessPackRisk(product = {}) {
  * Never invents matches. Combines evidence and ranks candidates.
  */
 
+
+async function enrichOpenFoodFactsByCode(code) {
+  const c = clean(String(code || '').replace(/^off_/i, ''), 32);
+  if (!/^\d{8,14}$/.test(c)) return null;
+  try {
+    const url = 'https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(c) + '.json';
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'TrueMark/9.2 (product-intelligence)' },
+      signal: AbortSignal.timeout(9000)
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data || data.status !== 1 || !data.product) return null;
+    const p = data.product;
+    const nutrients = p.nutriments || {};
+    return {
+      barcode: c,
+      name: p.product_name || p.generic_name || '',
+      brand: p.brands || '',
+      manufacturer: p.manufacturing_places || p.owner || '',
+      category: (p.categories || p.categories_tags || '').toString().split(',')[0].replace(/^en:/, '').trim(),
+      quantity: p.quantity || p.product_quantity || '',
+      countries: p.countries || p.countries_tags || '',
+      ingredients: p.ingredients_text || p.ingredients_text_en || '',
+      image_url: p.image_front_url || p.image_url || p.image_front_small_url || '',
+      packaging: p.packaging || '',
+      labels: p.labels || '',
+      stores: p.stores || '',
+      nova_group: nutrients['nova-group'] || p.nova_group || '',
+      nutriscore: p.nutriscore_grade || p.nutrition_grades || '',
+      source_url: 'https://world.openfoodfacts.org/product/' + c,
+      description: clean(
+        [p.generic_name, p.categories].filter(Boolean).join(' · '),
+        400
+      )
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
 /* =========================================================
    TrueMark Universal Product Intelligence Engine (9.2)
    Orchestrator helpers — additive, does not remove prior paths
@@ -2120,6 +2161,56 @@ async function identifyProductPipeline(body, env) {
           ? 'Possible matches need your confirmation against the pack.'
           : 'Insufficient catalogue evidence so far. This does not mean the product is fake or unregistered.';
 
+  // Enrich Open Food Facts hits with full product sheet
+  if (top && top.product) {
+    let code =
+      clean(top.product.barcode || '', 32) ||
+      clean(String(top.product.id || '').replace(/^off_/i, ''), 32) ||
+      clean(barcodeRaw, 32);
+    if (/^\d{8,14}$/.test(code)) {
+      methods_tried.push('off_enrich');
+      sources_checked.push({ key: 'openfoodfacts_product', name: 'Open Food Facts product sheet', status: 'checked' });
+      try {
+        const rich = await enrichOpenFoodFactsByCode(code);
+        if (rich) {
+          top.product = {
+            ...top.product,
+            barcode: rich.barcode || top.product.barcode || code,
+            name: top.product.name || rich.name,
+            brand: top.product.brand || rich.brand,
+            manufacturer: top.product.manufacturer || rich.manufacturer,
+            category: top.product.category || rich.category,
+            quantity: rich.quantity || top.product.quantity || '',
+            countries: rich.countries || '',
+            ingredients: rich.ingredients || '',
+            image_url: rich.image_url || top.product.image_url || '',
+            packaging: rich.packaging || '',
+            labels: rich.labels || '',
+            nutriscore: rich.nutriscore || '',
+            source_url: rich.source_url || '',
+            description: rich.description || top.product.description || '',
+            country_of_origin: top.product.country_of_origin || String(rich.countries || '').split(',')[0] || ''
+          };
+          if (top.score < 80) top.score = 80;
+        }
+      } catch (_) {}
+    }
+  }
+
+  // Dedupe sources_checked by key+status
+  {
+    const seen = new Set();
+    const deduped = [];
+    for (const s of sources_checked) {
+      const k = (s.key || s.name || '') + '|' + (s.status || '');
+      if (seen.has(k)) continue;
+      seen.add(k);
+      deduped.push(s);
+    }
+    sources_checked.length = 0;
+    sources_checked.push(...deduped);
+  }
+
   const report = buildIntelligenceReport({
     status,
     product: top && top.score >= 55 ? top.product : null,
@@ -2193,7 +2284,7 @@ async function identifyProductPipeline(body, env) {
     nafdac_guidance,
     identification_confidence,
     risk_signals,
-    engine: 'truemark_universal_v9_2',
+    engine: 'truemark_universal_v9_2_1',
     disclaimer:
       'Catalogue identification is not authenticity verification. Confirm name, brand, strength and identifiers on the physical pack. Missing catalogue data is not proof of counterfeit.',
     next_steps
