@@ -378,30 +378,29 @@
 
   function evidenceTierHtml(opts) {
     opts = opts || {};
-    const tiers = [
-      { on: !!opts.catalogue, label: "Catalogue match", detail: "Name or barcode found in a database" },
-      { on: !!opts.manufacturer, label: "Manufacturer record", detail: "Registered on TrueMark Business" },
-      { on: !!opts.authCode, label: "Pack auth code", detail: "Manufacturer unit code matched" },
-      { on: !!opts.regulatory, label: "Regulator API", detail: "Live official confirmation when connected" }
+    var items = [
+      { on: !!opts.catalogue, label: "Catalogue" },
+      { on: !!opts.manufacturer, label: "Manufacturer" },
+      { on: !!opts.authCode, label: "Pack code" },
+      { on: !!opts.regulator || !!opts.regulatory, label: "Regulator" }
     ];
     return (
-      '<div class="evidence-panel"><p class="auth-next-label">Evidence layers</p><ul class="evidence-list">' +
-      tiers
+      '<div class="tm-evidence-strip" aria-label="Evidence layers">' +
+      items
         .map(function (t) {
           return (
-            '<li class="evidence-tier ' +
-            (t.on ? "on" : "off") +
-            '"><span class="evidence-dot"></span><div><strong>' +
+            '<span class="tm-ev-chip ' +
+            (t.on ? "is-on" : "is-off") +
+            '">' +
             escapeHTML(t.label) +
-            "</strong><small>" +
-            escapeHTML(t.detail) +
-            "</small></div></li>"
+            "</span>"
           );
         })
         .join("") +
-      '</ul><p class="buy-note">Green = checked. Empty is not proof of counterfeit.</p></div>'
+      "</div>"
     );
   }
+
 
   /* ---------- Scanner UI ---------- */
   let html5QrCode = null;
@@ -475,163 +474,57 @@
   function renderIntelligenceReport(report, options) {
     if (!report) return "";
     options = options || {};
-    var cls = (report.verification_classification && report.verification_classification.label) || "";
-    var risks = report.risk_indicators || [];
+    var compact = options.compact !== false;
+    var conf = report.match_confidence || "";
+    var steps = (report.recommended_next_steps || []).slice(0, 3);
     var sources = report.information_sources || [];
-    var steps = report.recommended_next_steps || [];
-    var verified = report.what_was_verified || [];
-    var notV = report.what_could_not_be_verified || [];
-    var html = '<div class="tm-intel-report">';
-    if (cls) {
-      html +=
-        '<p class="tm-intel-cls"><strong>' +
-        escapeHTML(cls) +
-        "</strong></p>";
-    }
-    if (report.category_hint) {
-      html +=
-        '<p class="tm-intel-row"><strong>Category hint:</strong> ' +
-        escapeHTML(report.category_hint) +
-        "</p>";
-    }
-    if (report.match_confidence && report.match_confidence !== "none") {
-      html +=
-        '<p class="tm-intel-row"><strong>Match confidence:</strong> ' +
-        escapeHTML(report.match_confidence) +
-        "</p>";
-    }
-    if (verified.length) {
-      html +=
-        '<p class="tm-intel-title">What was checked</p><ul class="tm-intel-list">' +
-        verified
-          .map(function (x) {
-            return "<li>" + escapeHTML(x) + "</li>";
-          })
-          .join("") +
-        "</ul>";
-    }
-    if (notV.length) {
-      html +=
-        '<p class="tm-intel-title">What could not be verified</p><ul class="tm-intel-list">' +
-        notV
-          .map(function (x) {
-            return "<li>" + escapeHTML(x) + "</li>";
-          })
-          .join("") +
-        "</ul>";
-    }
-    if (risks.length) {
-      html +=
-        '<p class="tm-intel-title">Risk indicators</p><ul class="tm-intel-list">' +
-        risks
-          .map(function (r) {
-            return (
-              "<li><strong>" +
-              escapeHTML((r.level || "").toUpperCase()) +
-              ":</strong> " +
-              escapeHTML(r.text || r.code || "") +
-              "</li>"
-            );
-          })
-          .join("") +
-        "</ul>";
-    }
-    if (sources.length) {
-      html +=
-        '<p class="tm-intel-title">Sources</p><ul class="tm-intel-list">' +
-        sources
-          .map(function (s) {
-            return (
-              "<li>" +
-              escapeHTML(s.name || s.key || "Source") +
-              (s.status ? " · " + escapeHTML(s.status) : "") +
-              "</li>"
-            );
-          })
-          .join("") +
-        "</ul>";
-    }
-    if (steps.length) {
-      html +=
-        '<p class="tm-intel-title">Next steps</p><ul class="tm-intel-list">' +
-        steps
-          .map(function (x) {
-            return "<li>" + escapeHTML(x) + "</li>";
-          })
-          .join("") +
-        "</ul>";
-    }
-    html += "</div>";
-    return html;
-  }
+    // Dedup sources
+    var seen = {};
+    sources = sources.filter(function (s) {
+      var n = (s && (s.name || s.key)) || "";
+      if (!n || seen[n]) return false;
+      seen[n] = 1;
+      return true;
+    }).slice(0, 4);
 
-
-  function wireResultActions(productName, barcode) {
-    const root = $("scanResult");
-    if (!root) return;
-    const shareText =
-      "TrueMark check: " +
-      (productName || "product") +
-      (barcode ? " · " + barcode : "") +
-      " — https://eddysparkle.github.io/Truemark/";
-
-    const shareBtn = root.querySelector(".share-result-btn");
-    if (shareBtn) {
-      shareBtn.onclick = async function () {
-        try {
-          if (navigator.share) {
-            await navigator.share({ title: "TrueMark", text: shareText });
-          } else if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(shareText);
-            if (typeof showToast === "function") showToast("Copied share text");
-          } else {
-            if (typeof showToast === "function") showToast(shareText);
-          }
-        } catch (e) {
-          if (typeof showToast === "function") showToast("Share cancelled");
-        }
-      };
+    if (compact) {
+      var html = '<div class="tm-result-meta">';
+      if (conf && conf !== "none") {
+        html +=
+          '<span class="tm-meta-pill">Confidence · ' +
+          escapeHTML(conf) +
+          "</span>";
+      }
+      if (report.category_hint) {
+        html +=
+          '<span class="tm-meta-pill muted">Hint · ' +
+          escapeHTML(report.category_hint) +
+          "</span>";
+      }
+      html += "</div>";
+      if (steps.length) {
+        html +=
+          '<div class="tm-next-compact"><p class="tm-section-label">Next steps</p><ol>' +
+          steps
+            .map(function (x) {
+              return "<li>" + escapeHTML(x) + "</li>";
+            })
+            .join("") +
+          "</ol></div>";
+      }
+      if (sources.length) {
+        html +=
+          '<p class="tm-sources-line"><span>Sources</span> ' +
+          sources
+            .map(function (s) {
+              return escapeHTML(s.name || s.key);
+            })
+            .join(" · ") +
+          "</p>";
+      }
+      return html;
     }
-
-    const wa = root.querySelector(".whatsapp-share-btn");
-    if (wa) {
-      wa.onclick = function () {
-        window.open(
-          "https://wa.me/?text=" + encodeURIComponent(shareText),
-          "_blank",
-          "noopener,noreferrer"
-        );
-      };
-    }
-
-    const saveBtn = root.querySelector(".save-watch-btn");
-    if (saveBtn) {
-      saveBtn.onclick = function () {
-        try {
-          const key = "truemarkWatchlist";
-          const list = JSON.parse(localStorage.getItem(key) || "[]");
-          const entry = {
-            name: productName || "Product",
-            barcode: barcode || "",
-            saved_at: new Date().toISOString()
-          };
-          const exists = list.some(function (x) {
-            return (
-              (x.barcode && barcode && x.barcode === barcode) ||
-              (x.name && x.name === entry.name)
-            );
-          });
-          if (!exists) {
-            list.unshift(entry);
-            localStorage.setItem(key, JSON.stringify(list.slice(0, 40)));
-          }
-          if (typeof showToast === "function") showToast(exists ? "Already saved" : "Saved product");
-          if (typeof renderWatchlist === "function") renderWatchlist();
-        } catch (e) {
-          if (typeof showToast === "function") showToast("Could not save");
-        }
-      };
-    }
+    return "";
   }
 
   function displayProduct(product, barcode, sources, options) {
@@ -640,7 +533,6 @@
     if (!scanResult) return;
 
     sources = Array.isArray(sources) ? sources : [];
-    // Dedupe source names
     const seenSrc = {};
     sources = sources.filter(function (s) {
       const n = (s && (s.name || s.key)) || "Source";
@@ -655,10 +547,7 @@
       barcodeForDisplay(product.code) ||
       barcodeForDisplay(String(product.id || "").replace(/^off_/i, ""));
 
-    const name =
-      product.product_name ||
-      product.name ||
-      "Product";
+    const name = product.product_name || product.name || "Product";
     const brand = product.brands || product.brand || "";
     const category = product.categories || product.category || "";
     const quantity =
@@ -669,113 +558,100 @@
     const image = product.image_url || product.image || "";
     const ingredients = product.ingredients || product.ingredients_text || "";
     const manufacturer = product.manufacturer || product.manufacturing_places || "";
-    const countries = product.countries || product.country_of_origin || product.countries_listed || "";
+    const countries = product.countries || product.country_of_origin || "";
     const packaging = product.packaging || "";
     const nutriscore = product.nutriscore || product.nutrition_grades || "";
     const sourceUrl = product.source_url || "";
     const report = options.report || options.intelligence_report || null;
-
     const ribbonPayload = options.apiClassification || options;
     const mfgReg = !!options.manufacturerRegistered;
 
-    const fields = [
-      ["Product", name],
+    const detailRows = [
       ["Brand", brand],
       ["Category", category],
-      ["Quantity / size", quantity],
+      ["Size", quantity],
       ["Manufacturer", manufacturer],
-      ["Countries", countries],
+      ["Origin", countries],
       ["Packaging", packaging],
       ["Nutri-Score", nutriscore ? String(nutriscore).toUpperCase() : ""],
       ["Barcode", code]
-    ].filter(function (row) {
-      return row[1] && String(row[1]).trim() && String(row[1]) !== "Not provided";
+    ].filter(function (r) {
+      return r[1] && String(r[1]).trim();
     });
 
-    let ingredientsHtml = "";
-    if (ingredients && String(ingredients).trim()) {
-      ingredientsHtml =
-        '<div class="tm-ingredients"><p class="auth-next-label">Ingredients</p><p class="tm-ingredients-text">' +
-        escapeHTML(String(ingredients).slice(0, 600)) +
-        (String(ingredients).length > 600 ? "…" : "") +
-        "</p></div>";
-    }
+    const imageHtml = image
+      ? '<div class="tm-card-img"><img src="' +
+        escapeHTML(image) +
+        '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.style.display=\'none\'"></div>'
+      : '<div class="tm-card-img tm-card-img-empty" aria-hidden="true">📦</div>';
 
     const qSearch = encodeURIComponent((brand ? brand + " " : "") + name);
-    const buyHtml =
-      '<div class="tm-buy-row">' +
-      '<p class="auth-next-label">Find sellers (compare the physical pack)</p>' +
-      '<div class="tm-buy-chips">' +
-      '<a class="chip-btn" target="_blank" rel="noopener noreferrer" href="https://www.jumia.com.ng/catalog/?q=' +
-      qSearch +
-      '">Jumia</a>' +
-      '<a class="chip-btn" target="_blank" rel="noopener noreferrer" href="https://www.konga.com/search?search=' +
-      qSearch +
-      '">Konga</a>' +
-      '<a class="chip-btn" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?tbm=shop&q=' +
-      qSearch +
-      '">Google Shopping</a>' +
-      (sourceUrl
-        ? '<a class="chip-btn" target="_blank" rel="noopener noreferrer" href="' +
-          escapeHTML(sourceUrl) +
-          '">Catalogue page</a>'
-        : "") +
-      "</div>" +
-      '<p class="buy-note">Shopping links help you locate listings. They do not prove a listing is genuine.</p>' +
-      "</div>";
-
-    const imageHtml = image
-      ? '<div class="tm-product-hero"><img src="' +
-        escapeHTML(image) +
-        '" alt="' +
-        escapeHTML(name) +
-        '" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.style.display=\'none\'"></div>'
-      : "";
 
     scanResult.hidden = false;
     scanResult.innerHTML =
+      '<div class="tm-result-card">' +
       statusRibbonHtml(ribbonPayload) +
-      "<h3>Product information found</h3>" +
+      '<div class="tm-card-top">' +
       imageHtml +
-      '<div class="product-details">' +
-      fields
-        .map(function (pair) {
-          return (
-            "<p><strong>" +
-            escapeHTML(pair[0]) +
-            ":</strong> " +
-            escapeHTML(pair[1]) +
-            "</p>"
-          );
-        })
-        .join("") +
-      "</div>" +
-      ingredientsHtml +
+      '<div class="tm-card-head">' +
+      "<h3>" +
+      escapeHTML(name) +
+      "</h3>" +
+      (brand
+        ? '<p class="tm-card-brand">' + escapeHTML(brand) + "</p>"
+        : "") +
       evidenceTierHtml({
         catalogue: true,
         manufacturer: mfgReg,
-        authCode: !!(options.authVerified),
+        authCode: !!options.authVerified,
         regulator: false
       }) +
-      '<p class="tm-record-note"><strong>Record found · pack not authenticated</strong> Confirm name, brand and size on the physical pack. Use official links when a registration number is printed.</p>' +
-      '<div class="tm-official-links">' +
-      '<a href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAPAMS →</a>' +
-      '<a href="https://www.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAFDAC →</a>' +
-      '<a href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noopener noreferrer">FDA alerts →</a>' +
+      "</div></div>" +
+      '<dl class="tm-spec-list">' +
+      detailRows
+        .map(function (row) {
+          return (
+            "<div><dt>" +
+            escapeHTML(row[0]) +
+            "</dt><dd>" +
+            escapeHTML(row[1]) +
+            "</dd></div>"
+          );
+        })
+        .join("") +
+      "</dl>" +
+      (ingredients && String(ingredients).trim()
+        ? '<div class="tm-ing-box"><span>Ingredients</span><p>' +
+          escapeHTML(String(ingredients).slice(0, 280)) +
+          (String(ingredients).length > 280 ? "…" : "") +
+          "</p></div>"
+        : "") +
+      '<p class="tm-honest-line">Catalogue match identifies the product type. It does not authenticate this physical pack.</p>' +
+      '<div class="tm-link-row">' +
+      '<a href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAPAMS</a>' +
+      '<a href="https://www.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAFDAC</a>' +
+      '<a href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noopener noreferrer">FDA</a>' +
+      (sourceUrl
+        ? '<a href="' +
+          escapeHTML(sourceUrl) +
+          '" target="_blank" rel="noopener noreferrer">Catalogue</a>'
+        : "") +
       "</div>" +
-      buyHtml +
-      renderIntelligenceReport(report) +
+      '<div class="tm-buy-mini">' +
+      '<a target="_blank" rel="noopener noreferrer" href="https://www.jumia.com.ng/catalog/?q=' +
+      qSearch +
+      '">Jumia</a>' +
+      '<a target="_blank" rel="noopener noreferrer" href="https://www.konga.com/search?search=' +
+      qSearch +
+      '">Konga</a>' +
+      '<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?tbm=shop&q=' +
+      qSearch +
+      '">Shop</a>' +
+      "</div>" +
+      renderIntelligenceReport(report, { compact: true }) +
       resultActionsHtml() +
-      '<p class="result-note"><strong>Sources</strong> ' +
-      (sources.length
-        ? sources
-            .map(function (s) {
-              return escapeHTML(s.name || s.key || "Source");
-            })
-            .join(" · ")
-        : "Catalogue match") +
-      "</p>" +
-      '<button id="scanAgain" class="scan-again-button" type="button">Scan another product</button>';
+      '<button id="scanAgain" class="scan-again-button" type="button">Scan another product</button>' +
+      "</div>";
 
     try {
       addScanAgainButton();
@@ -783,11 +659,9 @@
     try {
       if (typeof wireResultActions === "function") wireResultActions(name, code);
     } catch (e) {}
-
     if ($("scannerStatus")) {
       $("scannerStatus").textContent = "Product information retrieved.";
     }
-
     try {
       saveScan(code || name, name, options.fromSearch ? "Name search" : "TrueMark Worker");
     } catch (e) {}
