@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '9.2.3';
+const VERSION = '9.2.4';
 /* TrueMark Worker RELEASE CANDIDATE 9.0.0
  * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
  * placeholder barcode rejection, scored search, POST /identify multi-method engine.
@@ -399,6 +399,84 @@ function mapStatusToClassification(status) {
 /** Seed high-risk / common Nigerian consumer products into internal catalogue (idempotent). */
 async function ensurePriorityCatalogue(db) {
   const seeds = [
+
+    // --- Nigeria / West Africa staples ---
+    { name: 'Indomie Instant Noodles', brand: 'Indomie', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan barcode for flavour' },
+    { name: 'Indomie Super Pack', brand: 'Indomie', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan barcode for flavour' },
+    { name: 'Dangote Sugar', brand: 'Dangote', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Verify pack' },
+    { name: 'Dangote Salt', brand: 'Dangote', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Verify pack' },
+    { name: 'Semovita', brand: 'Golden Penny', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Verify pack' },
+    { name: 'Golden Penny Semolina', brand: 'Golden Penny', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Verify pack' },
+    { name: 'Honeywell Semolina', brand: 'Honeywell', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Verify pack' },
+    { name: 'Mama Gold Rice', brand: 'Mama Gold', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Verify pack' },
+    { name: 'Caprice Biscuit', brand: 'Caprice', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Digestive Biscuit', brand: 'McVitie', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Bournvita', brand: 'Cadbury', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Milo', brand: 'Nestlé', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Nestlé Pure Life', brand: 'Nestlé', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'La Casera', brand: 'La Casera', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Soya Oil', brand: 'Various', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Many brands — scan barcode' },
+    { name: 'Palm Oil', brand: 'Various', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Many brands — verify pack' },
+    { name: 'Maggi Star', brand: 'Maggi', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Knorr Cubes', brand: 'Knorr', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Omo Detergent', brand: 'Omo', category: 'Household products', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Ariel Detergent', brand: 'Ariel', category: 'Household products', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Waw Detergent', brand: 'Waw', category: 'Household products', barcode: '', nafdac: '', note: 'Verify pack' },
+    { name: 'Hypo Bleach', brand: 'Hypo', category: 'Household products', barcode: '', nafdac: '', note: 'Verify pack' },
+    { name: 'Harpic', brand: 'Harpic', category: 'Household products', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Air Wick', brand: 'Air Wick', category: 'Household products', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Closeup Toothpaste', brand: 'Closeup', category: 'Personal care', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Colgate Toothpaste', brand: 'Colgate', category: 'Personal care', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Oral-B', brand: 'Oral-B', category: 'Personal care', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Always Pad', brand: 'Always', category: 'Personal care', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Pampers', brand: 'Pampers', category: 'Baby & children', barcode: '', nafdac: '', note: 'Scan barcode for size' },
+    { name: 'Custard Powder', brand: 'Various', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Corn Flakes', brand: 'Kellogg', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Emzor Paracetamol', brand: 'Emzor', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Verify NAFDAC on pack' },
+    { name: 'Emzor Cough Syrup', brand: 'Emzor', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Verify NAFDAC on pack' },
+    { name: 'Panadol', brand: 'Panadol', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Verify pack / local registration' },
+    { name: 'Augmentin', brand: 'GSK', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Prescription antibiotic — verify pack' },
+    { name: 'Postinor 2', brand: 'Postinor', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Verify NAFDAC on pack' },
+    { name: 'Tetracycline Capsules', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Verify NAFDAC' },
+    { name: 'Blood Tonic', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Many brands — verify NAFDAC' },
+    { name: 'Skin Lightening Cream', brand: 'Various', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'High counterfeit category — verify NAFDAC' },
+    { name: 'Body Lotion', brand: 'Various', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Scan barcode for brand variant' },
+    { name: 'Shea Butter', brand: 'Various', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Many local brands — verify pack' },
+    { name: 'Black Soap', brand: 'Various', category: 'Personal care', barcode: '', nafdac: '', note: 'Local product — verify seller' },
+    { name: 'Infinix Phone', brand: 'Infinix', category: 'Electronics', barcode: '', nafdac: '', note: 'Search model number; scan IMEI not barcode alone' },
+    { name: 'Tecno Phone', brand: 'Tecno', category: 'Electronics', barcode: '', nafdac: '', note: 'Search model number' },
+    { name: 'Samsung Charger', brand: 'Samsung', category: 'Electronics', barcode: '', nafdac: '', note: 'Scan barcode / model' },
+    { name: 'Ori Charger', brand: 'Various', category: 'Electronics', barcode: '', nafdac: '', note: 'High counterfeit category' },
+    // --- East / Southern Africa ---
+    { name: 'Royco Cubes', brand: 'Royco', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Popular in East Africa — scan barcode' },
+    { name: 'Kabras Sugar', brand: 'Kabras', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Kenya — scan barcode' },
+    { name: 'Tusker Lager', brand: 'Tusker', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Kenya — scan barcode' },
+    { name: 'Chibuku', brand: 'Chibuku', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Southern Africa — verify pack' },
+    // --- United States common ---
+    { name: 'Advil', brand: 'Advil', category: 'Health & medicines', barcode: '', nafdac: '', note: 'US OTC — scan UPC' },
+    { name: 'Tylenol', brand: 'Tylenol', category: 'Health & medicines', barcode: '', nafdac: '', note: 'US OTC — scan UPC' },
+    { name: 'Kirkland Minoxidil', brand: 'Kirkland Signature', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Often counterfeited — scan barcode + seller' },
+    { name: 'Kirkland Signature', brand: 'Kirkland Signature', category: 'Other', barcode: '', nafdac: '', note: 'Costco brand — scan barcode for exact SKU' },
+    { name: 'Gatorade', brand: 'Gatorade', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan UPC' },
+    { name: 'Clorox Bleach', brand: 'Clorox', category: 'Household products', barcode: '', nafdac: '', note: 'Scan UPC' },
+    { name: 'Tide Detergent', brand: 'Tide', category: 'Household products', barcode: '', nafdac: '', note: 'Scan UPC' },
+    { name: 'ChapStick', brand: 'ChapStick', category: 'Personal care', barcode: '', nafdac: '', note: 'Scan UPC' },
+    { name: 'Band-Aid', brand: 'Band-Aid', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Scan UPC' },
+    { name: 'Campbell Soup', brand: "Campbell's", category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan UPC' },
+    { name: 'Kraft Mac and Cheese', brand: 'Kraft', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan UPC' },
+    { name: 'Oreos', brand: 'Oreo', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan UPC' },
+    { name: 'Pepsi Cola', brand: 'Pepsi', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan UPC' },
+    { name: 'Apple iPhone', brand: 'Apple', category: 'Electronics', barcode: '', nafdac: '', note: 'Use model / serial — not only barcode' },
+    // --- Canada ---
+    { name: 'Maple Syrup', brand: 'Various', category: 'Food & groceries', barcode: '', nafdac: '', note: 'CA specialty — scan barcode' },
+    { name: 'Tim Hortons Coffee', brand: 'Tim Hortons', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'President Choice', brand: "President's Choice", category: 'Food & groceries', barcode: '', nafdac: '', note: 'Canadian private label — scan barcode' },
+    // --- Australia ---
+    { name: 'Vegemite', brand: 'Vegemite', category: 'Food & groceries', barcode: '', nafdac: '', note: 'AU icon — scan barcode' },
+    { name: 'Tim Tam', brand: 'Arnott', category: 'Food & groceries', barcode: '', nafdac: '', note: 'AU — scan barcode' },
+    { name: 'Milo Australia', brand: 'Nestlé', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Bundaberg Ginger Beer', brand: 'Bundaberg', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'AU — scan barcode' },
+    { name: 'Weet-Bix', brand: 'Sanitarium', category: 'Food & groceries', barcode: '', nafdac: '', note: 'AU/NZ — scan barcode' },
 
     // Nigerian / West African beauty & personal care (name matches — not authenticity)
     { name: 'Glow Booster Lightening Oil', brand: 'Various', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Skin lightening oil category — confirm NAFDAC on pack; many lookalike brands' },
@@ -1912,6 +1990,83 @@ async function lookupOpenFdaDrugName(query, env) {
   }
 }
 
+
+async function searchOpenFactsCountryAware(query, env) {
+  const q = clean(query, 100);
+  if (q.length < 2) return [];
+  const hits = [];
+  const seen = new Set();
+  // Country-biased facets help NG/US/CA/AU discovery when the name is common
+  const countryTags = [
+    '', // worldwide
+    'countries_tags=en:nigeria',
+    'countries_tags=en:ghana',
+    'countries_tags=en:kenya',
+    'countries_tags=en:south-africa',
+    'countries_tags=en:united-states',
+    'countries_tags=en:canada',
+    'countries_tags=en:australia',
+    'countries_tags=en:united-kingdom'
+  ];
+  const bases = [
+    'https://world.openfoodfacts.org',
+    'https://world.openbeautyfacts.org',
+    'https://world.openproductsfacts.org'
+  ];
+  const jobs = [];
+  for (const base of bases) {
+    for (const ctag of countryTags.slice(0, 5)) {
+      // limit concurrency: worldwide + a few countries
+      let url =
+        base +
+        '/cgi/search.pl?search_terms=' +
+        encodeURIComponent(q) +
+        '&search_simple=1&action=process&json=1&page_size=5';
+      if (ctag) url += '&tagtype_0=countries&tag_contains_0=contains&tag_0=' + encodeURIComponent(ctag.replace('countries_tags=','').replace('en:',''));
+      jobs.push({ base, url });
+    }
+  }
+  // Cap jobs to avoid worker CPU timeout
+  const limited = jobs.slice(0, 12);
+  await Promise.all(
+    limited.map(async (job) => {
+      try {
+        const res = await fetch(job.url, {
+          headers: { 'User-Agent': 'TrueMark/9.2.4 (multi-region search)' },
+          signal: AbortSignal.timeout(8000)
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        for (const p of data.products || []) {
+          const name = p.product_name || p.product_name_en || p.generic_name || '';
+          if (!name) continue;
+          const code = p.code || '';
+          const id = 'offx_' + (code || normalize(name).slice(0, 24));
+          if (seen.has(id)) continue;
+          seen.add(id);
+          hits.push({
+            id,
+            name,
+            brand: p.brands || '',
+            manufacturer: p.manufacturing_places || '',
+            category: (p.categories || 'General merchandise').toString().split(',')[0],
+            image_url: p.image_front_small_url || p.image_url || '',
+            barcode: code,
+            countries: p.countries || '',
+            quantity: p.quantity || '',
+            ingredients: p.ingredients_text || '',
+            confidence: 'external_catalogue',
+            match_score: 60,
+            source: 'openfacts_multiregion',
+            source_url: code ? job.base + '/product/' + code : ''
+          });
+        }
+      } catch (_) {}
+    })
+  );
+  return hits;
+}
+
 async function searchExternalByName(query, env) {
   const q = clean(query, 120);
   if (q.length < 2) return [];
@@ -2043,6 +2198,11 @@ async function searchExternalByName(query, env) {
       if (fda) pushHit(fda, 70);
     } catch (_) {}
   }
+
+  try {
+    const regional = await searchOpenFactsCountryAware(q, env);
+    for (const h of regional) pushHit(h, h.match_score || 60);
+  } catch (_) {}
 
   out.sort((a, b) => (b.match_score || 0) - (a.match_score || 0));
   return out.slice(0, 15);
