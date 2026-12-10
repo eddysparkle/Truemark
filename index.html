@@ -75,9 +75,10 @@
     </div>
 
     <div class="ob-actions">
-      <button type="button" class="ob-btn ob-btn-ghost" id="obGetStarted">Get Started</button>
-      <button type="button" class="ob-btn ob-btn-primary" id="obLogin">Log In</button>
+      <button type="button" class="ob-btn ob-btn-primary" id="obGetStarted">Get Started</button>
+      <button type="button" class="ob-btn ob-btn-ghost" id="obLogin">Log In</button>
     </div>
+    <p class="ob-skip-wrap"><button type="button" class="ob-skip" id="obSkip">Continue without account</button></p>
   </div>
 
   <header class="topbar" role="banner">
@@ -496,7 +497,10 @@
         <h2 id="authTitle">Sign in</h2>
         <button type="button" id="closeAuth" class="close-button" aria-label="Close">×</button>
       </div>
-      <p class="auth-optional-note">Optional. You can scan and search without an account. Sign up only to save history to the cloud.</p>
+      <p class="auth-optional-note" id="authLead">
+        Create a free account to save your scan history to the cloud, or log in if you already registered.
+        You can still scan without an account.
+      </p>
       <form id="authForm">
         <div id="authNameRow" hidden>
           <label for="authName">Display name</label>
