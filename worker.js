@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '9.2.2';
+const VERSION = '9.2.3';
 /* TrueMark Worker RELEASE CANDIDATE 9.0.0
  * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
  * placeholder barcode rejection, scored search, POST /identify multi-method engine.
@@ -399,6 +399,41 @@ function mapStatusToClassification(status) {
 /** Seed high-risk / common Nigerian consumer products into internal catalogue (idempotent). */
 async function ensurePriorityCatalogue(db) {
   const seeds = [
+
+    // Nigerian / West African beauty & personal care (name matches — not authenticity)
+    { name: 'Glow Booster Lightening Oil', brand: 'Various', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Skin lightening oil category — confirm NAFDAC on pack; many lookalike brands' },
+    { name: 'Lightening Oil', brand: 'Various', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Generic lightening oil — verify brand and NAFDAC on pack' },
+    { name: 'Body Lightening Oil', brand: 'Various', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Confirm manufacturer and NAFDAC; avoid unlabelled packs' },
+    { name: 'Caro White', brand: 'Caro White', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Popular lightening brand — verify pack and NAFDAC' },
+    { name: 'Carotone', brand: 'Carotone', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Verify pack authenticity and NAFDAC' },
+    { name: 'Fair & White', brand: 'Fair & White', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Verify pack and NAFDAC' },
+    { name: 'Pure Skin', brand: 'Pure Skin', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Verify NAFDAC on pack' },
+    { name: 'Cleu Skin', brand: 'Cleu', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Verify NAFDAC on pack' },
+    { name: 'Movate Cream', brand: 'Movate', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Steroid cream risk category — medical caution; check pack' },
+    { name: 'Tura Soap', brand: 'Tura', category: 'Personal care', barcode: '', nafdac: '', note: 'Verify NAFDAC on pack' },
+    { name: 'Dettol Antiseptic', brand: 'Dettol', category: 'Personal care', barcode: '', nafdac: '', note: 'Verify packaging and batch' },
+    { name: 'Dettol Soap', brand: 'Dettol', category: 'Personal care', barcode: '', nafdac: '', note: 'Verify packaging' },
+    { name: 'Delta Soap', brand: 'Delta', category: 'Personal care', barcode: '', nafdac: '', note: 'Verify NAFDAC on pack' },
+    { name: 'Premier Cool', brand: 'Premier', category: 'Personal care', barcode: '', nafdac: '', note: 'Verify pack' },
+    { name: 'Nivea Body Lotion', brand: 'Nivea', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'International brand — scan barcode when possible' },
+    { name: 'Nivea Cream', brand: 'Nivea', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Scan barcode for exact variant' },
+    { name: 'Vaseline Lotion', brand: 'Vaseline', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Scan barcode for exact variant' },
+    { name: 'Pears Soap', brand: 'Pears', category: 'Personal care', barcode: '', nafdac: '', note: 'Scan barcode when possible' },
+    { name: 'Hypo Soap', brand: 'Hypo', category: 'Personal care', barcode: '', nafdac: '', note: 'Nigerian brand — verify pack' },
+    { name: 'Lux Soap', brand: 'Lux', category: 'Personal care', barcode: '', nafdac: '', note: 'Scan barcode when possible' },
+    { name: 'Peak Milk', brand: 'Peak', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan barcode for exact SKU' },
+    { name: 'Three Crowns Milk', brand: 'Three Crowns', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan barcode for exact SKU' },
+    { name: 'Indomie Noodles', brand: 'Indomie', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan barcode for flavour variant' },
+    { name: 'Indomie Chicken', brand: 'Indomie', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan barcode for variant' },
+    { name: 'Gino Tomato Paste', brand: 'Gino', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Verify pack' },
+    { name: 'Power Oil', brand: 'Power Oil', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Verify pack' },
+    { name: 'Kings Vegetable Oil', brand: 'Kings', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Verify pack' },
+    { name: 'Coca-Cola', brand: 'Coca-Cola', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan barcode for exact pack size' },
+    { name: 'Pepsi', brand: 'Pepsi', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan barcode for exact pack size' },
+    { name: 'Maltina', brand: 'Maltina', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Amstel Malta', brand: 'Amstel Malta', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan barcode' },
+    { name: 'Eva Water', brand: 'Eva', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Verify seal and pack' },
+    { name: 'Aquafina', brand: 'Aquafina', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan barcode' },
     { name: 'Lonart Tablets 20mg/120mg', brand: 'Bliss GVS', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antimalarial — verify NAFDAC on pack' },
     { name: 'Lonart DS', brand: 'Bliss GVS', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antimalarial — verify NAFDAC on pack' },
     { name: 'Coartem', brand: 'Novartis', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antimalarial — verify NAFDAC on pack' },
@@ -1883,44 +1918,88 @@ async function searchExternalByName(query, env) {
   const out = [];
   const seen = new Set();
 
-  function pushHit(p) {
+  function pushHit(p, boost) {
     if (!p || !p.name) return;
     const id = p.id || (normalize(p.name) + '|' + normalize(p.brand || ''));
-    if (seen.has(id)) return;
+    if (seen.has(id)) {
+      const existing = out.find((x) => x.id === id);
+      if (existing && boost) existing.match_score = Math.max(existing.match_score || 0, boost);
+      return;
+    }
     seen.add(id);
+    if (boost) p.match_score = Math.max(Number(p.match_score) || 0, boost);
     out.push(p);
   }
 
-  const endpoints = [
+  // Query variants: full string + meaningful tokens (skip tiny words)
+  const stop = new Set(['the', 'and', 'for', 'with', 'from', 'de', 'la', 'le', 'el']);
+  const tokens = normalize(q)
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 3 && !stop.has(t));
+  const queryVariants = [q];
+  // Prefer beauty-related shorter queries
+  if (tokens.length >= 2) {
+    queryVariants.push(tokens.slice(0, 2).join(' '));
+    queryVariants.push(tokens[tokens.length - 2] + ' ' + tokens[tokens.length - 1]);
+  }
+  if (/(lightening|whitening|brightening)/i.test(q)) {
+    queryVariants.push('lightening oil');
+    queryVariants.push('skin lightening oil');
+    queryVariants.push('body oil');
+  }
+  if (/glow|booster/i.test(q)) {
+    queryVariants.push('glow oil');
+    queryVariants.push('booster oil');
+  }
+  const uniqueQueries = [];
+  const qSeen = new Set();
+  for (const v of queryVariants) {
+    const k = normalize(v);
+    if (!k || qSeen.has(k)) continue;
+    qSeen.add(k);
+    uniqueQueries.push(v);
+  }
+
+  const bases = [
     {
       key: 'openfoodfacts',
-      url:
-        'https://world.openfoodfacts.org/cgi/search.pl?search_terms=' +
-        encodeURIComponent(q) +
-        '&search_simple=1&action=process&json=1&page_size=8'
+      search: 'https://world.openfoodfacts.org/cgi/search.pl',
+      product: 'https://world.openfoodfacts.org/product/'
     },
     {
       key: 'openbeautyfacts',
-      url:
-        'https://world.openbeautyfacts.org/cgi/search.pl?search_terms=' +
-        encodeURIComponent(q) +
-        '&search_simple=1&action=process&json=1&page_size=6'
+      search: 'https://world.openbeautyfacts.org/cgi/search.pl',
+      product: 'https://world.openbeautyfacts.org/product/'
     },
     {
       key: 'openproductsfacts',
-      url:
-        'https://world.openproductsfacts.org/cgi/search.pl?search_terms=' +
-        encodeURIComponent(q) +
-        '&search_simple=1&action=process&json=1&page_size=6'
+      search: 'https://world.openproductsfacts.org/cgi/search.pl',
+      product: 'https://world.openproductsfacts.org/product/'
     }
   ];
 
+  const jobs = [];
+  for (const vq of uniqueQueries.slice(0, 4)) {
+    for (const ep of bases) {
+      jobs.push({ ep, vq });
+    }
+  }
+
   await Promise.all(
-    endpoints.map(async (ep) => {
+    jobs.map(async ({ ep, vq }) => {
       try {
-        const res = await fetch(ep.url, {
-          headers: { 'User-Agent': 'TrueMark/9.2.2 (product-intelligence; https://eddysparkle.github.io/Truemark/)' },
-          signal: AbortSignal.timeout(10000)
+        const url =
+          ep.search +
+          '?search_terms=' +
+          encodeURIComponent(vq) +
+          '&search_simple=1&action=process&json=1&page_size=6';
+        const res = await fetch(url, {
+          headers: {
+            'User-Agent':
+              'TrueMark/9.2.3 (product-intelligence; https://eddysparkle.github.io/Truemark/)'
+          },
+          signal: AbortSignal.timeout(9000)
         });
         if (!res.ok) return;
         const data = await res.json();
@@ -1928,46 +2007,45 @@ async function searchExternalByName(query, env) {
           const name = p.product_name || p.product_name_en || p.generic_name || '';
           if (!name && !p.brands) continue;
           const code = p.code || '';
-          pushHit({
-            id: (ep.key === 'openfoodfacts' ? 'off_' : ep.key + '_') + (code || normalize(name).slice(0, 28)),
-            name: name || p.brands,
-            brand: p.brands || '',
-            manufacturer: p.manufacturing_places || '',
-            category:
-              (p.categories_tags && String(p.categories_tags[0] || '').replace(/^en:/, '')) ||
-              (p.categories ? String(p.categories).split(',')[0] : '') ||
-              (ep.key === 'openbeautyfacts' ? 'Beauty & personal care' : 'General merchandise'),
-            image_url: p.image_front_small_url || p.image_url || p.image_front_url || '',
-            barcode: code,
-            quantity: p.quantity || '',
-            countries: p.countries || '',
-            ingredients: p.ingredients_text || p.ingredients_text_en || '',
-            confidence: 'external_catalogue',
-            match_score: code ? 68 : 58,
-            source: ep.key,
-            source_url: code
-              ? ep.key === 'openbeautyfacts'
-                ? 'https://world.openbeautyfacts.org/product/' + code
-                : ep.key === 'openproductsfacts'
-                  ? 'https://world.openproductsfacts.org/product/' + code
-                  : 'https://world.openfoodfacts.org/product/' + code
-              : ''
-          });
+          const score =
+            normalize(name).includes(normalize(q)) ? 72 :
+            tokens.filter((t) => normalize(name + ' ' + (p.brands || '')).includes(t)).length >= 2 ? 64 :
+            56;
+          pushHit(
+            {
+              id: (ep.key === 'openfoodfacts' ? 'off_' : ep.key + '_') + (code || normalize(name).slice(0, 28)),
+              name: name || p.brands,
+              brand: p.brands || '',
+              manufacturer: p.manufacturing_places || '',
+              category:
+                (p.categories_tags && String(p.categories_tags[0] || '').replace(/^en:/, '')) ||
+                (ep.key === 'openbeautyfacts' ? 'Beauty & cosmetics' : 'General merchandise'),
+              image_url: p.image_front_small_url || p.image_url || p.image_front_url || '',
+              barcode: code,
+              quantity: p.quantity || '',
+              countries: p.countries || '',
+              ingredients: p.ingredients_text || '',
+              confidence: 'external_catalogue',
+              match_score: score,
+              source: ep.key,
+              source_url: code ? ep.product + code : ''
+            },
+            score
+          );
         }
       } catch (_) {}
     })
   );
 
-  // openFDA for medicine-like queries
-  if (/(minoxidil|tablet|capsule|drug|pharma|paracetamol|amoxicillin|lonart|coartem|ointment|cream|syrup|ibuprofen|vitamin)/i.test(q)) {
+  if (/(minoxidil|tablet|capsule|drug|pharma|paracetamol|amoxicillin|lonart|coartem|ointment|syrup|ibuprofen|vitamin)/i.test(q)) {
     try {
       const fda = await lookupOpenFdaDrugName(q, env);
-      if (fda) pushHit(fda);
+      if (fda) pushHit(fda, 70);
     } catch (_) {}
   }
 
-  // UPCitemdb text is weak; if query looks like barcode digits only handled elsewhere
-  return out.slice(0, 12);
+  out.sort((a, b) => (b.match_score || 0) - (a.match_score || 0));
+  return out.slice(0, 15);
 }
 
 
@@ -2090,6 +2168,16 @@ async function identifyProductPipeline(body, env) {
       if (modelQ) queries.push(modelQ);
       if (descQ) queries.push(descQ);
       if (nafdacQ) queries.push(nafdacQ);
+      // Token fallbacks: "Glow booster lightening oil" → lightening oil, glow booster
+      if (nameQ) {
+        const toks = normalize(nameQ).split(/\s+/).filter((t) => t.length >= 3);
+        if (toks.length >= 2) {
+          queries.push(toks.slice(-2).join(' '));
+          queries.push(toks.slice(0, 2).join(' '));
+        }
+        if (/(lightening|whitening)/i.test(nameQ)) queries.push('lightening oil');
+        if (/glow/i.test(nameQ)) queries.push('glow booster lightening oil');
+      }
       for (const q of queries) {
         if (!q || q.length < 2) continue;
         const rows = await searchProducts(db, q, 8);
