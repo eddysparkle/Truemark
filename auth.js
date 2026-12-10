@@ -66,6 +66,7 @@
   }
 
   function openAuthModal(mode) {
+
     const modal = $("authModal");
     if (!modal) return;
     modal.classList.add("open");
@@ -91,14 +92,14 @@
     const nameRow = $("authNameRow");
     if (!title || !submit) return;
     if (mode === "signup") {
-      title.textContent = "Create account";
-      submit.textContent = "Sign up";
+      title.textContent = "Create your TrueMark account";
+      submit.textContent = "Create account";
       if (nameRow) nameRow.hidden = false;
       if (switchBtn) switchBtn.textContent = "Already have an account? Sign in";
       submit.dataset.mode = "signup";
     } else {
-      title.textContent = "Sign in";
-      submit.textContent = "Sign in";
+      title.textContent = "Log in to TrueMark";
+      submit.textContent = "Log in";
       if (nameRow) nameRow.hidden = true;
       if (switchBtn) switchBtn.textContent = "Need an account? Sign up";
       submit.dataset.mode = "login";
@@ -271,6 +272,10 @@
 
     updateProfileUI(getStoredUser());
     refreshMe();
+
+    // Public API for onboarding + other screens
+    window.trueMarkOpenAuth = openAuthModal;
+    window.trueMarkCloseAuth = closeAuthModal;
   });
 })();
 
