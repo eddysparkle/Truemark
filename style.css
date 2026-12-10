@@ -4429,3 +4429,39 @@ body.onboarding-open {
   object-fit: cover;
   background: #000;
 }
+
+
+/* Universal intelligence report */
+.tm-intel-report {
+  text-align: left;
+  margin: 14px 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f7faf8;
+  border: 1px solid #d7e8df;
+}
+.tm-intel-cls {
+  margin: 0 0 8px;
+  color: #0b6e4f;
+  font-size: 0.92rem;
+}
+.tm-intel-title {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6a7f74;
+}
+.tm-intel-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #24352c;
+}
+.tm-intel-row {
+  margin: 4px 0;
+  font-size: 0.84rem;
+  color: #24352c;
+}
