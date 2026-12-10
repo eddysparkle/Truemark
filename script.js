@@ -471,6 +471,100 @@
     return "";
   }
 
+
+  function renderIntelligenceReport(report, options) {
+    if (!report) return "";
+    options = options || {};
+    var cls = (report.verification_classification && report.verification_classification.label) || "";
+    var risks = report.risk_indicators || [];
+    var sources = report.information_sources || [];
+    var steps = report.recommended_next_steps || [];
+    var verified = report.what_was_verified || [];
+    var notV = report.what_could_not_be_verified || [];
+    var html = '<div class="tm-intel-report">';
+    if (cls) {
+      html +=
+        '<p class="tm-intel-cls"><strong>' +
+        escapeHTML(cls) +
+        "</strong></p>";
+    }
+    if (report.category_hint) {
+      html +=
+        '<p class="tm-intel-row"><strong>Category hint:</strong> ' +
+        escapeHTML(report.category_hint) +
+        "</p>";
+    }
+    if (report.match_confidence && report.match_confidence !== "none") {
+      html +=
+        '<p class="tm-intel-row"><strong>Match confidence:</strong> ' +
+        escapeHTML(report.match_confidence) +
+        "</p>";
+    }
+    if (verified.length) {
+      html +=
+        '<p class="tm-intel-title">What was checked</p><ul class="tm-intel-list">' +
+        verified
+          .map(function (x) {
+            return "<li>" + escapeHTML(x) + "</li>";
+          })
+          .join("") +
+        "</ul>";
+    }
+    if (notV.length) {
+      html +=
+        '<p class="tm-intel-title">What could not be verified</p><ul class="tm-intel-list">' +
+        notV
+          .map(function (x) {
+            return "<li>" + escapeHTML(x) + "</li>";
+          })
+          .join("") +
+        "</ul>";
+    }
+    if (risks.length) {
+      html +=
+        '<p class="tm-intel-title">Risk indicators</p><ul class="tm-intel-list">' +
+        risks
+          .map(function (r) {
+            return (
+              "<li><strong>" +
+              escapeHTML((r.level || "").toUpperCase()) +
+              ":</strong> " +
+              escapeHTML(r.text || r.code || "") +
+              "</li>"
+            );
+          })
+          .join("") +
+        "</ul>";
+    }
+    if (sources.length) {
+      html +=
+        '<p class="tm-intel-title">Sources</p><ul class="tm-intel-list">' +
+        sources
+          .map(function (s) {
+            return (
+              "<li>" +
+              escapeHTML(s.name || s.key || "Source") +
+              (s.status ? " · " + escapeHTML(s.status) : "") +
+              "</li>"
+            );
+          })
+          .join("") +
+        "</ul>";
+    }
+    if (steps.length) {
+      html +=
+        '<p class="tm-intel-title">Next steps</p><ul class="tm-intel-list">' +
+        steps
+          .map(function (x) {
+            return "<li>" + escapeHTML(x) + "</li>";
+          })
+          .join("") +
+        "</ul>";
+    }
+    html += "</div>";
+    return html;
+  }
+
   function displayProduct(product, barcode, sources, options) {
     const scanResult = $("scanResult");
     if (!scanResult) return;
@@ -538,6 +632,7 @@
       '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://www.nafdac.gov.ng/">NAFDAC →</button>' +
       '<button type="button" class="scan-again-button nafdac-open-btn" data-url="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts">FDA alerts →</button>' +
       "</div>" +
+      renderIntelligenceReport(options.report || options.intelligence_report) +
       resultActionsHtml() +
       '<p class="buy-note">Source: ' +
       escapeHTML(sourceNames) +
@@ -596,24 +691,94 @@
   /* ---------- API lookups ---------- */
   async function lookupBarcode(barcode) {
     const scannerStatus = $("scannerStatus");
-    if (scannerStatus) scannerStatus.textContent = "Checking catalogues…";
+    if (scannerStatus) scannerStatus.textContent = "Running product intelligence…";
     openScanner();
     try {
-      const res = await fetch(API_BASE + "/verify/barcode", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ barcode: String(barcode).trim() })
-      });
-      const data = await res.json().catch(function () {
-        return {};
-      });
-      if (!res.ok || data.success === false) {
-        throw new Error(data.error || data.message || "Lookup failed (" + res.status + ")");
+      // Prefer universal orchestrator
+      let data = null;
+      try {
+        const idRes = await fetch(API_BASE + "/identify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ barcode: String(barcode).trim() })
+        });
+        data = await idRes.json().catch(function () { return null; });
+        if (!idRes.ok || !data || data.success === false) data = null;
+      } catch (e) {
+        data = null;
       }
-      if (data.status === "not_found" || !data.product) {
+
+      if (!data) {
+        const res = await fetch(API_BASE + "/verify/barcode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ barcode: String(barcode).trim() })
+        });
+        data = await res.json().catch(function () { return {}; });
+        if (!res.ok || data.success === false) {
+          throw new Error(data.error || data.message || "Lookup failed (" + res.status + ")");
+        }
+      }
+
+      if (data.status === "not_found" || (!data.product && !(data.possible_matches && data.possible_matches.length))) {
         showNotFound(barcode, data.message);
         return;
       }
+
+      if (!data.product && data.possible_matches && data.possible_matches.length) {
+        const scanResult = $("scanResult");
+        if (scanResult) {
+          scanResult.hidden = false;
+          scanResult.innerHTML =
+            statusRibbonHtml(data) +
+            "<h3>Possible matches</h3>" +
+            '<p class="buy-note">' +
+            escapeHTML(data.message || "Confirm against the pack.") +
+            "</p>" +
+            data.possible_matches
+              .map(function (p, i) {
+                return (
+                  '<button type="button" class="search-result-card" data-pm="' +
+                  i +
+                  '"><strong>' +
+                  escapeHTML(p.name || "Product") +
+                  "</strong><span>" +
+                  escapeHTML(p.brand || "") +
+                  (p.score ? " · score " + p.score : "") +
+                  "</span></button>"
+                );
+              })
+              .join("") +
+            renderIntelligenceReport(data.intelligence_report) +
+            '<button id="scanAgain" class="scan-again-button" type="button">Close</button>';
+          addScanAgainButton();
+          scanResult.querySelectorAll("[data-pm]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              const i = Number(btn.getAttribute("data-pm"));
+              const p = data.possible_matches[i];
+              if (!p) return;
+              displayProduct(
+                {
+                  product_name: p.name,
+                  brands: p.brand,
+                  categories: p.category,
+                  image_url: p.image_url,
+                  barcode: p.barcode
+                },
+                barcodeForDisplay(p.barcode) || barcode,
+                data.sources_checked || [],
+                {
+                  apiClassification: data,
+                  report: data.intelligence_report
+                }
+              );
+            });
+          });
+        }
+        saveScan(barcode, "Possible matches", "TrueMark Intelligence");
+        return;
+      }
+
       const p = data.product;
       displayProduct(
         {
@@ -625,14 +790,15 @@
           barcode: barcode
         },
         barcode,
-        data.sources || [],
+        data.sources_checked || data.sources || [],
         {
           manufacturerRegistered: !!(p.confidence === "manufacturer_registered"),
           apiClassification: {
-            classification: data.classification || (data.status === "catalogue_match" ? "information_matched" : data.status),
+            classification: data.classification,
             classification_label: data.classification_label,
             classification_meaning: data.classification_meaning || data.message
-          }
+          },
+          report: data.intelligence_report
         }
       );
     } catch (e) {
@@ -656,20 +822,102 @@
       scanResult.hidden = false;
       scanResult.innerHTML =
         '<div class="tm-skeleton" aria-live="polite" aria-busy="true">' +
-        "<p><strong>Searching…</strong></p>" +
+        "<p><strong>Running product intelligence…</strong></p>" +
         '<div class="tm-skel-line"></div><div class="tm-skel-line short"></div>' +
-        "<p class=\"buy-note\">Checking TrueMark catalogue and connected sources</p></div>";
+        '<p class="buy-note">Internal index + external catalogues</p></div>';
     }
     try {
+      // Universal engine first
+      let data = null;
+      try {
+        const idRes = await fetch(API_BASE + "/identify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ product_name: q, q: q, free_text: q })
+        });
+        data = await idRes.json().catch(function () { return null; });
+        if (!idRes.ok || !data || data.success === false) data = null;
+      } catch (e) {
+        data = null;
+      }
+
+      if (data && data.product) {
+        const p = data.product;
+        displayProduct(
+          {
+            product_name: p.name || p.product_name,
+            brands: p.brand || p.brands,
+            categories: p.category || data.category_hint,
+            image_url: p.image_url,
+            barcode: p.barcode
+          },
+          barcodeForDisplay(p.barcode) || "",
+          data.sources_checked || [],
+          {
+            fromSearch: true,
+            manufacturerRegistered: p.confidence === "manufacturer_registered",
+            apiClassification: data,
+            report: data.intelligence_report
+          }
+        );
+        saveScan(q, p.name || q, "Name search");
+        return;
+      }
+
+      if (data && data.possible_matches && data.possible_matches.length) {
+        if (scanResult) {
+          scanResult.innerHTML =
+            statusRibbonHtml(data) +
+            "<h3>Possible matches</h3>" +
+            data.possible_matches
+              .map(function (p, i) {
+                return (
+                  '<button type="button" class="search-result-card" data-search-i="' +
+                  i +
+                  '"><strong>' +
+                  escapeHTML(p.name || "Product") +
+                  "</strong><span>" +
+                  escapeHTML(p.brand || "") +
+                  "</span></button>"
+                );
+              })
+              .join("") +
+            renderIntelligenceReport(data.intelligence_report) +
+            '<button id="scanAgain" class="scan-again-button" type="button">Close</button>';
+          addScanAgainButton();
+          const products = data.possible_matches;
+          scanResult.querySelectorAll("[data-search-i]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              const i = Number(btn.getAttribute("data-search-i"));
+              const p = products[i];
+              if (!p) return;
+              displayProduct(
+                {
+                  product_name: p.name,
+                  brands: p.brand,
+                  categories: p.category,
+                  image_url: p.image_url,
+                  barcode: p.barcode
+                },
+                barcodeForDisplay(p.barcode) || "",
+                data.sources_checked || [],
+                { fromSearch: true, apiClassification: data, report: data.intelligence_report }
+              );
+            });
+          });
+        }
+        saveScan(q, products[0].name || "Name search", "Name search");
+        return;
+      }
+
+      // Fallback legacy search
       const res = await fetch(
         API_BASE + "/products/search?q=" + encodeURIComponent(q) + "&limit=12"
       );
-      const data = await res.json().catch(function () {
-        return {};
-      });
-      const products = (data && data.products) || [];
+      const legacy = await res.json().catch(function () { return {}; });
+      const products = (legacy && legacy.products) || [];
       if (!products.length) {
-        showNotFound(q, data.message);
+        showNotFound(q, (data && data.message) || legacy.message);
         return;
       }
       if (products.length === 1) {
@@ -683,8 +931,12 @@
             barcode: p.barcode
           },
           barcodeForDisplay(p.barcode) || "",
-          data.sources || [{ name: "TrueMark search" }],
-          { fromSearch: true, manufacturerRegistered: p.confidence === "manufacturer_registered" }
+          legacy.sources || [{ name: "TrueMark search" }],
+          {
+            fromSearch: true,
+            manufacturerRegistered: p.confidence === "manufacturer_registered",
+            report: data && data.intelligence_report
+          }
         );
         return;
       }
@@ -706,7 +958,6 @@
             .join("") +
           '<button id="scanAgain" class="scan-again-button" type="button">Close</button>';
         addScanAgainButton();
-        scanResult._searchProducts = products;
         scanResult.querySelectorAll("[data-search-i]").forEach(function (btn) {
           btn.addEventListener("click", function () {
             const i = Number(btn.getAttribute("data-search-i"));
