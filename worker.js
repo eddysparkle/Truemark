@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '9.2.1';
+const VERSION = '9.2.2';
 /* TrueMark Worker RELEASE CANDIDATE 9.0.0
  * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
  * placeholder barcode rejection, scored search, POST /identify multi-method engine.
@@ -1881,42 +1881,93 @@ async function searchExternalByName(query, env) {
   const q = clean(query, 120);
   if (q.length < 2) return [];
   const out = [];
-  // Open Food Facts text search
-  try {
-    const url =
-      'https://world.openfoodfacts.org/cgi/search.pl?search_terms=' +
-      encodeURIComponent(q) +
-      '&search_simple=1&json=1&page_size=5';
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'TrueMark/9.2 (product-intelligence; contact@truemark)' },
-      signal: AbortSignal.timeout(9000)
-    });
-    if (res.ok) {
-      const data = await res.json();
-      for (const p of data.products || []) {
-        if (!p.product_name && !p.brands) continue;
-        out.push({
-          id: 'off_' + (p.code || normalize(p.product_name).slice(0, 30)),
-          name: p.product_name || p.generic_name || q,
-          brand: p.brands || '',
-          manufacturer: p.manufacturing_places || '',
-          category: p.categories_tags ? String(p.categories_tags[0] || '').replace('en:', '') : 'Food & groceries',
-          image_url: p.image_front_small_url || p.image_url || '',
-          barcode: p.code || '',
-          confidence: 'external_catalogue',
-          match_score: 60,
-          source: 'openfoodfacts'
-        });
-      }
+  const seen = new Set();
+
+  function pushHit(p) {
+    if (!p || !p.name) return;
+    const id = p.id || (normalize(p.name) + '|' + normalize(p.brand || ''));
+    if (seen.has(id)) return;
+    seen.add(id);
+    out.push(p);
+  }
+
+  const endpoints = [
+    {
+      key: 'openfoodfacts',
+      url:
+        'https://world.openfoodfacts.org/cgi/search.pl?search_terms=' +
+        encodeURIComponent(q) +
+        '&search_simple=1&action=process&json=1&page_size=8'
+    },
+    {
+      key: 'openbeautyfacts',
+      url:
+        'https://world.openbeautyfacts.org/cgi/search.pl?search_terms=' +
+        encodeURIComponent(q) +
+        '&search_simple=1&action=process&json=1&page_size=6'
+    },
+    {
+      key: 'openproductsfacts',
+      url:
+        'https://world.openproductsfacts.org/cgi/search.pl?search_terms=' +
+        encodeURIComponent(q) +
+        '&search_simple=1&action=process&json=1&page_size=6'
     }
-  } catch (_) {}
+  ];
+
+  await Promise.all(
+    endpoints.map(async (ep) => {
+      try {
+        const res = await fetch(ep.url, {
+          headers: { 'User-Agent': 'TrueMark/9.2.2 (product-intelligence; https://eddysparkle.github.io/Truemark/)' },
+          signal: AbortSignal.timeout(10000)
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        for (const p of data.products || []) {
+          const name = p.product_name || p.product_name_en || p.generic_name || '';
+          if (!name && !p.brands) continue;
+          const code = p.code || '';
+          pushHit({
+            id: (ep.key === 'openfoodfacts' ? 'off_' : ep.key + '_') + (code || normalize(name).slice(0, 28)),
+            name: name || p.brands,
+            brand: p.brands || '',
+            manufacturer: p.manufacturing_places || '',
+            category:
+              (p.categories_tags && String(p.categories_tags[0] || '').replace(/^en:/, '')) ||
+              (p.categories ? String(p.categories).split(',')[0] : '') ||
+              (ep.key === 'openbeautyfacts' ? 'Beauty & personal care' : 'General merchandise'),
+            image_url: p.image_front_small_url || p.image_url || p.image_front_url || '',
+            barcode: code,
+            quantity: p.quantity || '',
+            countries: p.countries || '',
+            ingredients: p.ingredients_text || p.ingredients_text_en || '',
+            confidence: 'external_catalogue',
+            match_score: code ? 68 : 58,
+            source: ep.key,
+            source_url: code
+              ? ep.key === 'openbeautyfacts'
+                ? 'https://world.openbeautyfacts.org/product/' + code
+                : ep.key === 'openproductsfacts'
+                  ? 'https://world.openproductsfacts.org/product/' + code
+                  : 'https://world.openfoodfacts.org/product/' + code
+              : ''
+          });
+        }
+      } catch (_) {}
+    })
+  );
 
   // openFDA for medicine-like queries
-  if (/(minoxidil|tablet|capsule|drug|pharma|paracetamol|amoxicillin|lonart|coartem|ointment|cream)/i.test(q)) {
-    const fda = await lookupOpenFdaDrugName(q, env);
-    if (fda) out.unshift(fda);
+  if (/(minoxidil|tablet|capsule|drug|pharma|paracetamol|amoxicillin|lonart|coartem|ointment|cream|syrup|ibuprofen|vitamin)/i.test(q)) {
+    try {
+      const fda = await lookupOpenFdaDrugName(q, env);
+      if (fda) pushHit(fda);
+    } catch (_) {}
   }
-  return out.slice(0, 8);
+
+  // UPCitemdb text is weak; if query looks like barcode digits only handled elsewhere
+  return out.slice(0, 12);
 }
 
 
@@ -2052,9 +2103,8 @@ async function identifyProductPipeline(body, env) {
   }
 
   // 4) External name search (OFF + openFDA when relevant) — keep going if internal weak
-  const needExternal =
-    candidates.length === 0 ||
-    Math.max(0, ...candidates.map((c) => c.score)) < 70;
+  // Always try external catalogues for broader international coverage
+  const needExternal = true;
   if (needExternal) {
     methods_tried.push('external_name_search');
     const qList = [];
@@ -2089,27 +2139,26 @@ async function identifyProductPipeline(body, env) {
   }));
 
   let status = 'unverified';
-  if (top && top.score >= 90) status = 'catalogue_match';
-  else if (top && top.score >= 55) status = 'catalogue_match';
-  else if (top && top.score >= 35) status = 'possible_match';
+  if (top && top.score >= 50) status = 'catalogue_match';
+  else if (top && top.score >= 30) status = 'possible_match';
   else status = 'unverified';
 
   // Auth code path can be passed through body
   if (body.auth_verified === true) status = 'authenticated';
 
   const identification_confidence =
-    top && top.score >= 90 ? 'high' : top && top.score >= 55 ? 'medium' : top ? 'low' : 'none';
+    top && top.score >= 90 ? 'high' : top && top.score >= 50 ? 'medium' : top ? 'low' : 'none';
 
   const risk_signals = buildRiskSignals({
     product: top && top.product,
     extracted,
     barcode_analysis: barcodeResult && barcodeResult.barcode_analysis,
     placeholder_barcode: !!(barcodeResult && barcodeResult.status === 'needs_check'),
-    no_catalogue_match: !top || top.score < 55
+    no_catalogue_match: !top || top.score < 50
   });
 
   if (risk_signals.some((s) => s.level === 'red') && status !== 'authenticated') {
-    if (status === 'unverified' || status === 'possible_match') status = 'needs_check';
+    if (status === 'unverified') status = 'needs_check';
   }
 
   const nafdac_guidance = nafdacQ || (extracted && extracted.nafdac_number)
@@ -2122,7 +2171,7 @@ async function identifyProductPipeline(body, env) {
       }
     : null;
 
-  const next_steps = !top || top.score < 55
+  const next_steps = !top || top.score < 50
     ? [
         'Photograph the front label in bright, even light',
         'Scan a clear barcode if present',
@@ -2138,7 +2187,7 @@ async function identifyProductPipeline(body, env) {
       ];
 
   const what_was_verified = [];
-  if (top && top.score >= 55) what_was_verified.push('Product identity matched in at least one catalogue or index');
+  if (top && top.score >= 50) what_was_verified.push('Product identity matched in at least one catalogue or index');
   if (barcodeRaw && top && top.product && top.product.barcode) what_was_verified.push('Barcode associated with a product record');
   if (extracted && extracted.product_name) what_was_verified.push('Visible label text extracted from image');
   if (body.auth_verified) what_was_verified.push('Manufacturer unit authentication code validated');
@@ -2146,7 +2195,7 @@ async function identifyProductPipeline(body, env) {
   const title =
     status === 'authenticated'
       ? 'Unit authenticated'
-      : top && top.score >= 55
+      : top && top.score >= 50
         ? 'Product information matched'
         : top
           ? 'Possible matches found'
@@ -2155,7 +2204,7 @@ async function identifyProductPipeline(body, env) {
   const message =
     status === 'authenticated'
       ? 'Manufacturer-backed unit authentication succeeded. Still compare the physical pack.'
-      : top && top.score >= 55
+      : top && top.score >= 50
         ? 'One or more catalogue records match the supplied evidence. This identifies product information — not whether the physical unit is genuine.'
         : top
           ? 'Possible matches need your confirmation against the pack.'
@@ -2213,7 +2262,7 @@ async function identifyProductPipeline(body, env) {
 
   const report = buildIntelligenceReport({
     status,
-    product: top && top.score >= 55 ? top.product : null,
+    product: top && top.score >= 50 ? top.product : null,
     sources_checked,
     risk_signals,
     identification_confidence,
@@ -2270,7 +2319,7 @@ async function identifyProductPipeline(body, env) {
     methods_tried,
     sources_checked,
     extracted_from_image: extracted,
-    product: top && top.score >= 55 ? top.product : null,
+    product: top && top.score >= 50 ? top.product : null,
     possible_matches: possible,
     category_hint,
     intelligence_report: report,
@@ -2284,7 +2333,7 @@ async function identifyProductPipeline(body, env) {
     nafdac_guidance,
     identification_confidence,
     risk_signals,
-    engine: 'truemark_universal_v9_2_1',
+    engine: 'truemark_universal_v9_2_2',
     disclaimer:
       'Catalogue identification is not authenticity verification. Confirm name, brand, strength and identifiers on the physical pack. Missing catalogue data is not proof of counterfeit.',
     next_steps
