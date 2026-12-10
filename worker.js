@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '9.2.4';
+const VERSION = '9.3.1';
 /* TrueMark Worker RELEASE CANDIDATE 9.0.0
  * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
  * placeholder barcode rejection, scored search, POST /identify multi-method engine.
@@ -2370,6 +2370,19 @@ async function identifyProductPipeline(body, env) {
         for (const p of ext) addCandidate(p, ['external_search', q], 20);
       } catch (_) {}
     }
+
+  // Brand-only fallback for market coverage (e.g. "Glow booster lightening oil" → also search "Glow")
+  if (nameQ) {
+    const parts = normalize(nameQ).split(/\s+/).filter((t) => t.length >= 4);
+    if (parts.length >= 1) {
+      for (const part of parts.slice(0, 3)) {
+        try {
+          const ext2 = await searchExternalByName(part, env);
+          for (const p of ext2) addCandidate(p, ['external_token', part], 12);
+        } catch (_) {}
+      }
+    }
+  }
   }
 
   // Rank
@@ -2741,110 +2754,294 @@ function isPlausibleNafdacFormat(value) {
 async function verifyNAFDAC(body, env) {
   const raw = body.nafdac_number || body.registration_number || body.number || body.code || '';
   const number = normalizeNafdacNumber(raw);
+  const productHint = clean(body.product_name || body.product || body.name || '', 160);
+
+  const official_links = [
+    {
+      name: 'NAPAMS (NAFDAC Product Registration)',
+      url: 'https://registration.nafdac.gov.ng/',
+      role: 'Primary official registration search'
+    },
+    {
+      name: 'NAFDAC website',
+      url: 'https://www.nafdac.gov.ng/',
+      role: 'Alerts, guidance and public notices'
+    }
+  ];
+
   if (!number) {
-    return makeResult(
-      'needs_check',
-      'NAFDAC number required',
-      'Enter the NAFDAC registration number printed on the pack.',
-      [],
-      {
-        verification_mode: 'PORTAL_ONLY',
-        regulatory_status: 'NOT_CONNECTED',
-        next_steps: [
-          'Find the NAFDAC number on the physical pack',
-          'Open NAPAMS or the official NAFDAC website and search there'
-        ]
-      }
-    );
+    return {
+      success: true,
+      status: 'needs_check',
+      classification: 'caution',
+      classification_label: 'YELLOW — Caution',
+      title: 'NAFDAC number required',
+      message: 'Enter the registration number printed on the pack. TrueMark will validate format and route you to official channels.',
+      verification_mode: 'PORTAL_ONLY',
+      regulatory_status: 'NOT_CONNECTED',
+      napams: napamsIntegrationStatus(env),
+      official_links,
+      next_steps: [
+        'Locate the NAFDAC number on the physical pack',
+        'Enter it here for format validation',
+        'Complete the legal registration check on NAPAMS'
+      ],
+      disclaimer:
+        'TrueMark does not replace NAFDAC. Without an authorised NAPAMS API connection, registration status is completed on official portals only.'
+    };
   }
 
-  if (!isPlausibleNafdacFormat(number)) {
-    return makeResult(
-      'needs_check',
-      'NAFDAC number format looks unusual',
-      'The value does not match common NAFDAC number patterns. Re-check the pack. This is not a registration decision.',
-      [],
-      {
-        nafdac_number: number,
-        verification_mode: 'FORMAT_INVALID',
-        regulatory_status: 'UNVERIFIED',
-        official_links: [
-          { name: 'NAPAMS', url: 'https://registration.nafdac.gov.ng/' },
-          { name: 'NAFDAC website', url: 'https://www.nafdac.gov.ng/' }
+  const format_ok = isPlausibleNafdacFormat(number);
+
+  // --- Authorised NAPAMS / NAFDAC API path (credentials required) ---
+  const live = await queryNapamsApi(number, env, productHint);
+  if (live && live.connected) {
+    return {
+      success: true,
+      status: live.registered ? 'regulatory_verified' : 'needs_check',
+      classification: live.registered ? 'regulatory_verified' : 'caution',
+      classification_label: live.registered
+        ? 'GREEN — Registration confirmed'
+        : 'YELLOW — Caution',
+      title: live.registered
+        ? 'Registration record returned by authorised API'
+        : 'No active registration returned by authorised API',
+      message: live.message,
+      verification_mode: 'AUTHORISED_API',
+      regulatory_status: live.registered ? 'REGISTERED' : 'NOT_FOUND_OR_INACTIVE',
+      nafdac_number: number,
+      format_ok,
+      napams: napamsIntegrationStatus(env),
+      record: live.record || null,
+      official_links,
+      evidence: {
+        what_was_checked: ['NAFDAC number format', 'Authorised regulatory API'],
+        what_matched: live.registered ? ['API registration record'] : [],
+        remains_unverified: [
+          'Physical pack authenticity',
+          'Whether this exact unit was diverted or counterfeited'
         ]
-      }
-    );
+      },
+      disclaimer:
+        'Registration confirmation is not unit authentication. Always compare the physical pack.'
+    };
   }
 
-  // Optional future: env.NAFDAC_API_URL + NAFDAC_API_KEY for authorised retrieval
-  const apiUrl = clean((env && env.NAFDAC_API_URL) || '', 300);
-  const apiKey = clean((env && env.NAFDAC_API_KEY) || '', 200);
-  if (apiUrl && apiKey) {
-    try {
-      const res = await fetch(apiUrl, {
+  // --- Portal pathway (current production default) ---
+  return {
+    success: true,
+    status: format_ok ? 'needs_check' : 'needs_check',
+    classification: 'caution',
+    classification_label: 'YELLOW — Caution',
+    title: format_ok
+      ? 'NAFDAC number ready for official NAPAMS check'
+      : 'NAFDAC number format looks unusual',
+    message: format_ok
+      ? 'Format looks plausible. Complete the registration check on NAPAMS — the official NAFDAC product registration system. TrueMark is built to connect to an authorised NAPAMS API when access is granted.'
+      : 'The value does not match common NAFDAC patterns. Re-read the pack, then check NAPAMS.',
+    verification_mode: format_ok ? 'PORTAL_ONLY' : 'FORMAT_INVALID',
+    regulatory_status: 'UNVERIFIED_PENDING_PORTAL',
+    nafdac_number: number,
+    format_ok,
+    product_hint: productHint || null,
+    napams: napamsIntegrationStatus(env),
+    official_links,
+    partnership_ready: true,
+    architecture: {
+      consumer_app: 'TrueMark identifies products and routes regulatory checks',
+      regulator_system: 'NAPAMS remains the authoritative registration source',
+      integration_status: napamsIntegrationStatus(env).status,
+      when_api_granted: [
+        'Live registration lookup by NAFDAC number',
+        'Structured product name / status fields in TrueMark results',
+        'Audit log of regulatory queries (no credential exposure to clients)'
+      ]
+    },
+    evidence: {
+      what_was_checked: ['NAFDAC number format (heuristic)', 'Official portal availability'],
+      what_matched: format_ok ? ['Format appears plausible'] : [],
+      remains_unverified: [
+        'Official registration status (requires NAPAMS)',
+        'Match of number to this exact product name',
+        'Physical pack authenticity'
+      ]
+    },
+    next_steps: [
+      'Open NAPAMS and search this number',
+      'Confirm product name and status match the physical pack',
+      'Do not treat a catalogue match as NAFDAC registration'
+    ],
+    disclaimer:
+      'TrueMark is NAPAMS-ready but does not claim live NAFDAC registration data until an authorised API is configured. Portal checks remain authoritative.'
+  };
+}
+
+function napamsIntegrationStatus(env) {
+  const url = clean((env && (env.NAPAMS_API_URL || env.NAFDAC_API_URL)) || '', 300);
+  const key = clean((env && (env.NAPAMS_API_KEY || env.NAFDAC_API_KEY)) || '', 200);
+  if (url && key) {
+    return {
+      status: 'credentials_configured',
+      mode: 'AUTHORISED_API',
+      label: 'NAPAMS API credentials present on Worker',
+      public_claim: 'Live registration lookup enabled for authorised queries'
+    };
+  }
+  return {
+    status: 'ready_pending_credentials',
+    mode: 'PORTAL_ONLY',
+    label: 'Integration adapter ready — awaiting NAPAMS/NAFDAC API access',
+    public_claim:
+      'TrueMark routes consumers to NAPAMS and will switch to live API results when access is granted',
+    required_secrets: ['NAPAMS_API_URL', 'NAPAMS_API_KEY'],
+    alternate_secrets: ['NAFDAC_API_URL', 'NAFDAC_API_KEY']
+  };
+}
+
+/**
+ * Authorised NAPAMS/NAFDAC HTTP adapter.
+ * Expected JSON contract (flexible):
+ * { registered: boolean, product_name?, status?, holder?, category?, raw? }
+ * Configure env.NAPAMS_API_URL to accept POST { nafdac_number } or GET ?nafdac_number=
+ */
+async function queryNapamsApi(number, env, productHint) {
+  const url = clean((env && (env.NAPAMS_API_URL || env.NAFDAC_API_URL)) || '', 300);
+  const key = clean((env && (env.NAPAMS_API_KEY || env.NAFDAC_API_KEY)) || '', 200);
+  if (!url || !key) return { connected: false };
+
+  try {
+    const method = clean((env && env.NAPAMS_API_METHOD) || 'POST', 10).toUpperCase();
+    let res;
+    if (method === 'GET') {
+      const u = new URL(url);
+      u.searchParams.set('nafdac_number', number);
+      if (productHint) u.searchParams.set('product_name', productHint);
+      res = await fetch(u.toString(), {
+        headers: {
+          Authorization: 'Bearer ' + key,
+          Accept: 'application/json',
+          'X-TrueMark-Client': 'truemark-worker'
+        },
+        signal: AbortSignal.timeout(12000)
+      });
+    } else {
+      res = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`
+          Authorization: 'Bearer ' + key,
+          Accept: 'application/json',
+          'X-TrueMark-Client': 'truemark-worker'
         },
-        body: JSON.stringify({ nafdac_number: number })
+        body: JSON.stringify({
+          nafdac_number: number,
+          product_name: productHint || undefined,
+          source: 'truemark'
+        }),
+        signal: AbortSignal.timeout(12000)
       });
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        if (data && data.record) {
-          return makeResult(
-            'registered',
-            'Regulatory record retrieved',
-            'An authorised NAFDAC data source returned a registration record. Confirm it matches the physical pack. This still does not prove the unit in hand is genuine.',
-            [sourceInfo('NAFDAC (authorised API)', apiUrl, 'official_regulator')],
-            {
-              nafdac_number: number,
-              verification_mode: 'AUTHORISED_API',
-              regulatory_status: 'RECORD_RETRIEVED',
-              record: data.record,
-              disclaimer_scope: 'Registration record retrieval is not unit authenticity verification.'
-            }
-          );
-        }
-      }
-    } catch (e) {
-      console.warn('NAFDAC authorised API failed:', errorMessage(e));
     }
+    if (!res.ok) {
+      return {
+        connected: true,
+        registered: false,
+        message: 'Authorised API responded with HTTP ' + res.status + '. Treat as inconclusive and use NAPAMS portal.',
+        record: null
+      };
+    }
+    const data = await res.json().catch(() => ({}));
+    const registered = !!(
+      data.registered === true ||
+      data.active === true ||
+      data.status === 'registered' ||
+      data.status === 'active' ||
+      data.registration_status === 'active'
+    );
+    return {
+      connected: true,
+      registered,
+      message: registered
+        ? 'Authorised regulatory API returned an active-style registration signal for this number.'
+        : 'Authorised API did not return an active registration for this number.',
+      record: {
+        product_name: data.product_name || data.name || data.product || '',
+        status: data.status || data.registration_status || (registered ? 'active' : 'unknown'),
+        holder: data.holder || data.applicant || data.company || '',
+        category: data.category || '',
+        raw_keys: Object.keys(data || {}).slice(0, 20)
+      }
+    };
+  } catch (e) {
+    return {
+      connected: true,
+      registered: false,
+      message: 'Authorised API error: ' + errorMessage(e) + '. Use NAPAMS portal.',
+      record: null
+    };
   }
+}
 
-  return makeResult(
-    'needs_check',
-    'Official NAFDAC portal check required',
-    'TrueMark cannot log into NAFDAC systems on your behalf. Use the official portals to search this number. A number on a pack is not the same as a confirmed registration match for this product.',
-    [
-      sourceInfo('NAPAMS', 'https://registration.nafdac.gov.ng/', 'official_portal'),
-      sourceInfo('NAFDAC', 'https://www.nafdac.gov.ng/', 'official_portal')
+async function catalogueStats(env) {
+  const napams = napamsIntegrationStatus(env);
+  let product_count = null;
+  let identifier_count = null;
+  try {
+    const db = requireDatabase(env);
+    const p = await db.prepare('SELECT COUNT(*) AS c FROM products').first();
+    product_count = p && p.c != null ? Number(p.c) : null;
+    try {
+      const i = await db.prepare('SELECT COUNT(*) AS c FROM product_identifiers').first();
+      identifier_count = i && i.c != null ? Number(i.c) : null;
+    } catch (_) {}
+  } catch (_) {}
+
+  return {
+    success: true,
+    engine: 'TrueMark Universal Product Intelligence',
+    version: VERSION,
+    catalogue: {
+      indexed_products: product_count,
+      identifiers: identifier_count,
+      growth_model: 'Priority seeds + manufacturer listings + Open Facts enrichment + moderated submissions',
+      regions_emphasised: [
+        'Nigeria',
+        'West Africa',
+        'East & Southern Africa',
+        'United States',
+        'Canada',
+        'Australia',
+        'International packaged goods via Open Facts'
+      ]
+    },
+    identification_methods: [
+      'Barcode (EAN/UPC and related)',
+      'Name / brand search',
+      'Workers AI label extraction',
+      'OCR-assisted fields',
+      'Manufacturer authentication codes',
+      'NAFDAC number format + portal / API pathway'
     ],
-    {
-      nafdac_number: number,
-      verification_mode: 'PORTAL_ONLY',
-      regulatory_status: 'NOT_CONNECTED',
-      format_plausible: true,
-      official_links: [
-        { name: 'Open NAPAMS', url: 'https://registration.nafdac.gov.ng/' },
-        { name: 'Open NAFDAC website', url: 'https://www.nafdac.gov.ng/' }
-      ],
-      next_steps: [
-        'Copy the number and search it on NAPAMS',
-        'Compare product name, strength and manufacturer on the pack with any official listing',
-        'If the pack has a MAS scratch code, use the official SMS channel'
-      ],
-      evidence: {
-        what_was_checked: ['NAFDAC number format (heuristic)', 'Official portal availability'],
-        what_matched: ['Format appears plausible'],
-        remains_unverified: [
-          'Official registration status',
-          'Match of number to this exact product',
-          'Physical pack authenticity'
-        ]
-      }
-    }
-  );
+    data_sources: [
+      { id: 'truemark_d1', role: 'Primary index' },
+      { id: 'openfoodfacts', role: 'Global food & beverage' },
+      { id: 'openbeautyfacts', role: 'Cosmetics & personal care' },
+      { id: 'openproductsfacts', role: 'General merchandise' },
+      { id: 'openfda', role: 'US drug label intelligence (when relevant)' },
+      { id: 'upcitemdb', role: 'Barcode supplement' },
+      { id: 'napams', role: napams.label, status: napams.status }
+    ],
+    regulatory: {
+      napams,
+      principle:
+        'Catalogue identification is separated from regulatory registration and from physical authenticity.'
+    },
+    integrity_rules: [
+      'No product is marked genuine from barcode or name match alone',
+      'No paid manufacturer plan can buy a genuine classification',
+      'Missing catalogue data is never treated as proof of counterfeit',
+      'NAFDAC registration claims require portal or authorised API evidence'
+    ]
+  };
 }
 
 async function lookupFdaRecalls(env, productTerm = '') {
@@ -5431,6 +5628,22 @@ async function handleRequest(request, env) {
     const body = await readJson(request);
     const result = await verifyGeneral(body, env);
     return jsonResponse(result);
+  }
+
+  if (path === '/catalogue/stats' && method === 'GET') {
+    try {
+      return jsonResponse(await catalogueStats(env));
+    } catch (e) {
+      return jsonResponse({ success: false, error: errorMessage(e) }, 500);
+    }
+  }
+
+  if (path === '/integrations/napams' && method === 'GET') {
+    return jsonResponse({
+      success: true,
+      napams: napamsIntegrationStatus(env),
+      docs: 'Configure NAPAMS_API_URL and NAPAMS_API_KEY Worker secrets after access is granted.'
+    });
   }
 
   if (path === '/verify/nafdac' && method === 'POST') {
