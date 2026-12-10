@@ -565,6 +565,75 @@
     return html;
   }
 
+
+  function wireResultActions(productName, barcode) {
+    const root = $("scanResult");
+    if (!root) return;
+    const shareText =
+      "TrueMark check: " +
+      (productName || "product") +
+      (barcode ? " · " + barcode : "") +
+      " — https://eddysparkle.github.io/Truemark/";
+
+    const shareBtn = root.querySelector(".share-result-btn");
+    if (shareBtn) {
+      shareBtn.onclick = async function () {
+        try {
+          if (navigator.share) {
+            await navigator.share({ title: "TrueMark", text: shareText });
+          } else if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(shareText);
+            if (typeof showToast === "function") showToast("Copied share text");
+          } else {
+            if (typeof showToast === "function") showToast(shareText);
+          }
+        } catch (e) {
+          if (typeof showToast === "function") showToast("Share cancelled");
+        }
+      };
+    }
+
+    const wa = root.querySelector(".whatsapp-share-btn");
+    if (wa) {
+      wa.onclick = function () {
+        window.open(
+          "https://wa.me/?text=" + encodeURIComponent(shareText),
+          "_blank",
+          "noopener,noreferrer"
+        );
+      };
+    }
+
+    const saveBtn = root.querySelector(".save-watch-btn");
+    if (saveBtn) {
+      saveBtn.onclick = function () {
+        try {
+          const key = "truemarkWatchlist";
+          const list = JSON.parse(localStorage.getItem(key) || "[]");
+          const entry = {
+            name: productName || "Product",
+            barcode: barcode || "",
+            saved_at: new Date().toISOString()
+          };
+          const exists = list.some(function (x) {
+            return (
+              (x.barcode && barcode && x.barcode === barcode) ||
+              (x.name && x.name === entry.name)
+            );
+          });
+          if (!exists) {
+            list.unshift(entry);
+            localStorage.setItem(key, JSON.stringify(list.slice(0, 40)));
+          }
+          if (typeof showToast === "function") showToast(exists ? "Already saved" : "Saved product");
+          if (typeof renderWatchlist === "function") renderWatchlist();
+        } catch (e) {
+          if (typeof showToast === "function") showToast("Could not save");
+        }
+      };
+    }
+  }
+
   function displayProduct(product, barcode, sources, options) {
     options = options || {};
     const scanResult = $("scanResult");
@@ -708,14 +777,20 @@
       "</p>" +
       '<button id="scanAgain" class="scan-again-button" type="button">Scan another product</button>';
 
-    addScanAgainButton();
-    wireResultActions(name, code);
+    try {
+      addScanAgainButton();
+    } catch (e) {}
+    try {
+      if (typeof wireResultActions === "function") wireResultActions(name, code);
+    } catch (e) {}
 
     if ($("scannerStatus")) {
       $("scannerStatus").textContent = "Product information retrieved.";
     }
 
-    saveScan(code || name, name, options.fromSearch ? "Name search" : "TrueMark Worker");
+    try {
+      saveScan(code || name, name, options.fromSearch ? "Name search" : "TrueMark Worker");
+    } catch (e) {}
   }
 
   function showNotFound(query, message) {
@@ -914,24 +989,39 @@
 
       if (data && data.product) {
         const p = data.product;
-        displayProduct(
-          {
-            product_name: p.name || p.product_name,
-            brands: p.brand || p.brands,
-            categories: p.category || data.category_hint,
-            image_url: p.image_url,
-            barcode: p.barcode
-          },
-          barcodeForDisplay(p.barcode) || "",
-          data.sources_checked || [],
-          {
-            fromSearch: true,
-            manufacturerRegistered: p.confidence === "manufacturer_registered",
-            apiClassification: data,
-            report: data.intelligence_report
-          }
-        );
-        saveScan(q, p.name || q, "Name search");
+        try {
+          displayProduct(
+            {
+              product_name: p.name || p.product_name,
+              brands: p.brand || p.brands,
+              categories: p.category || data.category_hint,
+              quantity: p.quantity || "",
+              manufacturer: p.manufacturer || "",
+              countries: p.countries || p.country_of_origin || "",
+              ingredients: p.ingredients || "",
+              packaging: p.packaging || "",
+              nutriscore: p.nutriscore || "",
+              source_url: p.source_url || "",
+              image_url: p.image_url,
+              barcode: p.barcode || String(p.id || "").replace(/^off_/i, "")
+            },
+            barcodeForDisplay(p.barcode) ||
+              barcodeForDisplay(String(p.id || "").replace(/^off_/i, "")) ||
+              "",
+            data.sources_checked || [],
+            {
+              fromSearch: true,
+              manufacturerRegistered: p.confidence === "manufacturer_registered",
+              apiClassification: data,
+              report: data.intelligence_report
+            }
+          );
+        } catch (paintErr) {
+          console.error("TrueMark displayProduct", paintErr);
+        }
+        try {
+          saveScan(q, p.name || q, "Name search");
+        } catch (e) {}
         return;
       }
 
