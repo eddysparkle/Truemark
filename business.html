@@ -424,10 +424,41 @@
       border: 1px solid #d5ebe0;
     }
 
-    .product-item { padding: 12px 0; border-bottom: 1px solid #e8f0ec; }
+    .product-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid #e8f0ec;
+    }
     .product-item:last-child { border-bottom: none; }
-    .product-item strong { display: block; font-size: 0.92rem; }
-    .product-item .meta { font-size: 0.75rem; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+    .product-item .thumb {
+      width: 64px;
+      height: 64px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #f0f5f2;
+      border: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+    .product-item .thumb-placeholder {
+      width: 64px;
+      height: 64px;
+      border-radius: 10px;
+      background: linear-gradient(145deg, #e8f5ef, #f4faf7);
+      border: 1px dashed #b7d6c8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #7a9b8c;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+    .product-item .body { flex: 1; min-width: 0; }
+    .product-item strong { display: block; font-size: 0.92rem; line-height: 1.3; }
+    .product-item .meta { font-size: 0.75rem; color: var(--muted); margin-top: 3px; line-height: 1.4; word-break: break-word; }
+    .product-item .actions { margin-top: 6px; }
     .badge {
       display: inline-block; margin-top: 6px; font-size: 0.68rem; font-weight: 800;
       padding: 3px 8px; border-radius: 999px; background: #eef2ff; color: #3b4ccc;
@@ -1041,7 +1072,116 @@
     .pay-status.pending { background: #fff3d6; color: #9a6b00; }
     .pay-status.failed, .pay-status.canceled { background: #fde8e6; color: #a33; }
 
-</style>
+
+    /* ===== Enhancements for manufacturer value sections ===== */
+    #roiCard .grid-2 { margin-top: 4px; }
+    #roiCard .grid-2 > div { transition: box-shadow 0.15s ease; }
+    #roiCard .grid-2 > div:hover { box-shadow: 0 6px 16px rgba(11,110,79,0.08); }
+    .trust { line-height: 1.55; }
+    .value-after-pay ul { color: var(--ink); }
+
+  
+    /* ===== Private Manufacturer Analytics Dashboard ===== */
+    #analyticsDash { margin-top: 14px; }
+    #analyticsDash .section-title { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    #analyticsDash .section-title h2 { margin:0; font-size:1.1rem; color:var(--green); }
+    .analytics-grid {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: 1fr;
+      margin-top: 12px;
+    }
+    @media (min-width: 640px) {
+      .analytics-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (min-width: 900px) {
+      .analytics-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+    }
+    .metric-card {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px 16px;
+      min-height: 96px;
+    }
+    .metric-card .label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .metric-card .value {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.15;
+    }
+    .metric-card .sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .metric-card.highlight {
+      border-color: #9fd6bf;
+      background: linear-gradient(180deg, #f3fbf7, #fff);
+    }
+    .heatmap-placeholder, .reports-placeholder {
+      background: #f7fbf9;
+      border: 1px dashed #b7d6c8;
+      border-radius: 12px;
+      padding: 22px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+    .heatmap-placeholder strong, .reports-placeholder strong {
+      display: block;
+      color: var(--green);
+      font-size: 0.92rem;
+      margin-bottom: 4px;
+    }
+    .report-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 0.88rem;
+    }
+    .report-row:last-child { border-bottom: none; }
+    .report-row .meta { color: var(--muted); font-size: 0.78rem; }
+    .badge-soft {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: var(--green-soft);
+      color: var(--green);
+    }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); }
+    .empty-state {
+      padding: 18px 12px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .locked-note {
+      background: #fff8e8;
+      border: 1px solid #f0e0b8;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.86rem;
+      color: #6b5a20;
+      margin-top: 10px;
+    }
+
+  </style>
 </head>
 <body>
   <div class="shell">
@@ -1063,7 +1203,7 @@
     <section class="hero">
       <h1>Manufacturer dashboard</h1>
       <p>
-        Register your company, list products, and unlock analytics and brand-protection tools.
+        Register your company, list products, and unlock analytics and brand-protection tools that help you reduce losses from counterfeits and protect legitimate sales.
         Paid plans never buy a genuine stamp or hide safety reports.
       </p>
       <div class="hero-meta">
@@ -1096,10 +1236,97 @@
       </div>
     </div>
 
+
+    <!-- ===== ROI & VALUE (Step 1) ===== -->
+    <div class="card" id="roiCard" style="margin-top:14px;border-color:#9fd6bf;background:linear-gradient(180deg,#f3fbf7 0%,#ffffff 100%);">
+      <div class="section-title" style="margin-bottom:10px;">
+        <h2 style="margin:0;font-size:1.1rem;color:var(--green);">Why manufacturers register — measurable value</h2>
+      </div>
+      <p class="hint" style="margin:0 0 14px;">
+        TrueMark helps legitimate brands save money by catching problems earlier and making genuine products easier for shoppers to find. Registration improves the database for everyone.
+      </p>
+      <div class="grid grid-2" style="gap:12px;">
+        <div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;">
+          <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted);margin-bottom:6px;">Reduce losses</div>
+          <p style="margin:0;font-size:0.9rem;line-height:1.45;">Scan analytics, geo signals, duplicate-code alerts and consumer reports surface suspicious activity faster than waiting for raids — lowering investigation and reputation costs.</p>
+        </div>
+        <div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;">
+          <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted);margin-bottom:6px;">Protect & grow sales</div>
+          <p style="margin:0;font-size:0.9rem;line-height:1.45;">When shoppers see a manufacturer-registered listing, they are more likely to choose the legitimate product. Better visibility supports higher genuine volume.</p>
+        </div>
+        <div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;">
+          <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted);margin-bottom:6px;">Lower authentication cost</div>
+          <p style="margin:0;font-size:0.9rem;line-height:1.45;">Issue hashed pack codes through TrueMark. Verification happens when consumers scan — often cheaper and more data-rich than traditional seals alone.</p>
+        </div>
+        <div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;">
+          <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted);margin-bottom:6px;">Market intelligence</div>
+          <p style="margin:0;font-size:0.9rem;line-height:1.45;">Where products are scanned, unusual patterns, and report trends give actionable insight without expensive third-party field teams.</p>
+        </div>
+      </div>
+      <p class="hint" style="margin:14px 0 0;font-size:0.8rem;">
+        Figures shown in your dashboard (when available) are directional. Always combine TrueMark signals with your own quality controls and official NAFDAC channels.
+      </p>
+    </div>
+
+
+    <!-- ===== PRIVATE MANUFACTURER ANALYTICS DASHBOARD ===== -->
+    <div class="card" id="analyticsDash" style="margin-top:14px;">
+      <div class="section-title">
+        <h2>Private analytics</h2>
+        <span class="badge-soft" id="analyticsPlanBadge">Plan-gated</span>
+      </div>
+      <p class="hint" style="margin:6px 0 0;">
+        Aggregate view only — no individual consumer data is shown. Metrics appear once your plan includes analytics and scans/reports exist for your products.
+      </p>
+
+      <div class="analytics-grid three" id="analyticsMetrics">
+        <div class="metric-card highlight">
+          <div class="label">Scans (30 days)</div>
+          <div class="value" id="metricScans">—</div>
+          <div class="sub" id="metricScansSub">Waiting for data</div>
+        </div>
+        <div class="metric-card">
+          <div class="label">Auth code checks</div>
+          <div class="value" id="metricAuthChecks">—</div>
+          <div class="sub" id="metricAuthSub">Unit verifications</div>
+        </div>
+        <div class="metric-card">
+          <div class="label">Consumer reports</div>
+          <div class="value" id="metricReports">—</div>
+          <div class="sub" id="metricReportsSub">Open + resolved</div>
+        </div>
+      </div>
+
+      <div class="analytics-grid" style="margin-top:14px;">
+        <div>
+          <h3 style="margin:0 0 8px;font-size:0.95rem;color:var(--green);">Scan overview</h3>
+          <div class="heatmap-placeholder" id="scanHeatmapBox">
+            <strong>Geo & volume summary</strong>
+            Heatmap and top locations will appear here when geo monitoring is available on your plan and scan data exists.<br>
+            <span style="font-size:0.8rem;">Only aggregated city / region counts are shown.</span>
+          </div>
+        </div>
+        <div>
+          <h3 style="margin:0 0 8px;font-size:0.95rem;color:var(--green);">Recent report signals</h3>
+          <div id="reportsList">
+            <div class="reports-placeholder" id="reportsEmpty">
+              <strong>No reports yet</strong>
+              When shoppers submit pack concerns linked to your products, aggregated summaries will appear here.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="locked-note" id="analyticsLockedNote" hidden>
+        Analytics, geo monitoring and the report inbox unlock on Professional and higher plans. Upgrade to start collecting these signals.
+      </div>
+    </div>
+
     <div class="trust">
-      <strong>Trust rules.</strong>
-      Consumers keep free safety checks. Manufacturer-registered data is not NAFDAC verification.
-      Unit authentication only applies when you issue codes and shoppers verify them in TrueMark.
+      <strong>Trust rules — our competitive advantage.</strong>
+      Consumers keep free safety checks forever. Manufacturer-registered data is <em>not</em> NAFDAC verification and never claims physical authenticity.
+      Unit authentication only applies when <strong>you</strong> issue codes and shoppers verify them in TrueMark.
+      Paid plans never buy a “genuine” badge. Honesty builds the trust that makes manufacturers want to register.
     </div>
 
     <div class="card" id="sessionBanner" hidden>
@@ -1159,6 +1386,10 @@
       <div class="sub-hero">
         <p class="sub-kicker">TrueMark for Business</p>
         <h2>Choose the protection level your brand needs</h2>
+        <p class="hint" style="margin:6px 0 0;">
+          Paid plans unlock manufacturer tools only. They never buy a “genuine” badge or hide consumer safety reports.
+          Higher tiers add the cost-saving features (analytics, geo monitoring, alerts, report inbox, API) that help you act faster.
+        </p>
         <p class="hint">Paid plans unlock manufacturer tools only. They never buy a “genuine” badge or hide consumer safety reports. Consumers always keep free checks.</p>
       </div>
 
@@ -1176,9 +1407,16 @@
 
       
       <div class="card value-after-pay" id="valueAfterPay" style="margin-top:12px;border-color:#a7f3d0;background:linear-gradient(180deg,#f0fdf4,#fff);">
-        <h3 style="margin:0 0 6px;color:#0b6e4f;">After you pay</h3>
-        <p class="hint" style="margin:0;">
-          Subscription unlocks listing capacity on TrueMark. Add products the same day — shoppers can search your product name.
+        <h3 style="margin:0 0 6px;color:#0b6e4f;">After you pay — what you unlock</h3>
+        <p class="hint" style="margin:0 0 8px;">
+          Subscription unlocks listing capacity on TrueMark. Add products the same day — shoppers can search your product name and see it as manufacturer-registered.
+        </p>
+        <ul style="margin:0;padding-left:18px;font-size:0.88rem;line-height:1.5;color:var(--ink);">
+          <li>Listings appear in consumer search (improves database coverage for everyone)</li>
+          <li>Access to scan analytics and report tools on eligible plans</li>
+          <li>Ability to generate authentication codes (Professional and above)</li>
+        </ul>
+        <p class="hint" style="margin:10px 0 0;">
           Paid plans never buy a “genuine” badge. List accurately; admin approval may still apply to new company applications.
         </p>
       </div>
@@ -1280,7 +1518,28 @@
         </div>
       </div>
 
-      <div class="card" id="bulkCard">
+  
+    <!-- ===== CREDIBILITY & OFFICIAL CHANNELS (Step 5) ===== -->
+    <div class="card" style="margin-top:14px;border-left:4px solid var(--green);">
+      <div class="section-title" style="margin-bottom:8px;">
+        <h2 style="margin:0;font-size:1.05rem;">How TrueMark works with official systems</h2>
+      </div>
+      <p class="hint" style="margin:0 0 10px;">
+        TrueMark is a consumer information and manufacturer tooling layer. It does <strong>not</strong> replace NAFDAC registration, NAPAMS verification, Greenbook checks, or laboratory testing.
+      </p>
+      <ul style="margin:0;padding-left:18px;font-size:0.88rem;line-height:1.55;">
+        <li>Always direct shoppers (and your own teams) to official NAFDAC channels for regulatory status.</li>
+        <li>Manufacturer registration on TrueMark improves discoverability and early-warning signals — it is not a government approval.</li>
+        <li>We publish clear evidence tiers so consumers understand the difference between a catalogue match, a manufacturer record, and unit authentication.</li>
+      </ul>
+      <p class="hint" style="margin:12px 0 0;">
+        <a href="https://registration.nafdac.gov.ng" target="_blank" rel="noopener">Open NAPAMS</a> ·
+        <a href="https://greenbook.nafdac.gov.ng" target="_blank" rel="noopener">Open Greenbook</a> ·
+        <a href="./how-it-works.html">How TrueMark works</a>
+      </p>
+    </div>
+
+    <div class="card" id="bulkCard">
         <h2>Bulk upload</h2>
         <p class="hint"><strong>Approved businesses only.</strong> Up to 50 products per upload (within your plan limit).</p>
 
@@ -1295,7 +1554,7 @@
           </div>
           <p class="bulk-guide-example">Example line:</p>
           <p class="bulk-guide-sample">Lonart Tablets, Bliss GVS, , 04-1234, Health medicines</p>
-          <p class="bulk-guide-note">Use commas between fields. Skip a value by leaving it blank between commas.</p>
+          <p class="bulk-guide-note">Use commas between fields. Skip a value by leaving it blank between commas. Accurate listings help shoppers find your products and improve coverage for everyone.</p>
         </div>
 
         <label class="bulk-type-label" for="bulkCsv">Type or paste your products in this box only</label>
@@ -1478,6 +1737,71 @@
   }
 
 
+  
+  /* ---------- Private analytics (aggregate only) ---------- */
+  async function loadAnalytics() {
+    const lockedNote = $("analyticsLockedNote");
+    const badge = $("analyticsPlanBadge");
+    try {
+      const data = await api("/business/analytics");
+      // Expected shape (see API outline):
+      // { success, plan_allows_analytics, scans_30d, auth_checks_30d, reports_open, reports_resolved,
+      //   top_locations: [{label, count}], recent_reports: [{id, summary, status, created_at}] }
+
+      if (!data || data.success === false) {
+        if (lockedNote) lockedNote.hidden = false;
+        if (badge) badge.textContent = "Unavailable";
+        return;
+      }
+
+      const allowed = !!data.plan_allows_analytics;
+      if (lockedNote) lockedNote.hidden = allowed;
+      if (badge) badge.textContent = allowed ? "Live aggregates" : "Plan-gated";
+
+      if ($("metricScans")) $("metricScans").textContent = allowed ? (data.scans_30d ?? 0) : "—";
+      if ($("metricScansSub")) $("metricScansSub").textContent = allowed ? "Last 30 days" : "Upgrade to unlock";
+      if ($("metricAuthChecks")) $("metricAuthChecks").textContent = allowed ? (data.auth_checks_30d ?? 0) : "—";
+      if ($("metricReports")) {
+        const total = (data.reports_open || 0) + (data.reports_resolved || 0);
+        $("metricReports").textContent = allowed ? total : "—";
+      }
+      if ($("metricReportsSub")) {
+        $("metricReportsSub").textContent = allowed
+          ? `${data.reports_open || 0} open · ${data.reports_resolved || 0} resolved`
+          : "Upgrade to unlock";
+      }
+
+      // Simple location list instead of real map (keeps it lightweight)
+      const heatBox = $("scanHeatmapBox");
+      if (heatBox && allowed && Array.isArray(data.top_locations) && data.top_locations.length) {
+        heatBox.innerHTML = data.top_locations.slice(0, 6).map(loc =>
+          `<div class="report-row"><span>${escapeHTML(loc.label || "Unknown")}</span><span class="meta">${Number(loc.count) || 0} scans</span></div>`
+        ).join("");
+      }
+
+      // Recent reports (aggregated summaries only)
+      const list = $("reportsList");
+      if (list && allowed && Array.isArray(data.recent_reports) && data.recent_reports.length) {
+        list.innerHTML = data.recent_reports.slice(0, 8).map(r => {
+          const status = (r.status || "open").toLowerCase();
+          const badgeCls = status === "resolved" ? "badge-soft" : "badge-soft badge-warn";
+          return `<div class="report-row">
+            <div>
+              <div>${escapeHTML(r.summary || "Pack concern reported")}</div>
+              <div class="meta">${escapeHTML(r.created_at || "")}</div>
+            </div>
+            <span class="${badgeCls}">${escapeHTML(status)}</span>
+          </div>`;
+        }).join("");
+      }
+    } catch (err) {
+      // Silent fail — keep empty/locked UI. Analytics are optional.
+      if (lockedNote) lockedNote.hidden = false;
+      if (badge) badge.textContent = "Unavailable";
+      console.warn("Analytics load skipped:", err && err.message);
+    }
+  }
+
   async function refreshBiz() {
     try {
       const data = await api("/business/me");
@@ -1634,16 +1958,26 @@
 
       if ($("productList")) {
         $("productList").innerHTML = products.length
-          ? products.map((prod) =>
-              '<div class="product-item"><strong>' + esc(prod.name) +
-              '</strong><div class="meta">' +
-              [prod.brand, prod.barcode, prod.nafdac_number].filter(Boolean).map(esc).join(" · ") +
-              '</div><span class="badge">' +
-              esc(prod.record_type || "manufacturer_registered") +
-              '</span> <button type="button" class="btn btn-secondary btn-remove-product" data-id="' +
-              esc(prod.id) + '" data-name="' + esc(prod.name) +
-              '" style="margin-top:8px;font-size:0.8rem;">Remove from catalogue</button></div>'
-            ).join("")
+          ? products.map((prod) => {
+              const img = prod.image_url || prod.image || "";
+              const thumb = img
+                ? '<img class="thumb" src="' + esc(img) + '" alt="" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\';" />' +
+                  '<div class="thumb-placeholder" style="display:none">📦</div>'
+                : '<div class="thumb-placeholder">📦</div>';
+              return '<div class="product-item">' +
+                thumb +
+                '<div class="body">' +
+                '<strong>' + esc(prod.name) + '</strong>' +
+                '<div class="meta">' +
+                [prod.brand, prod.barcode, prod.nafdac_number].filter(Boolean).map(esc).join(" · ") +
+                '</div>' +
+                '<span class="badge">' + esc(prod.record_type || "manufacturer_registered") + '</span>' +
+                '<div class="actions">' +
+                '<button type="button" class="btn btn-secondary btn-remove-product" data-id="' +
+                esc(prod.id) + '" data-name="' + esc(prod.name) +
+                '" style="font-size:0.8rem;">Remove from catalogue</button>' +
+                '</div></div></div>';
+            }).join("")
           : '<p class="msg">No products yet. Use “Add one product” or Bulk upload.</p>';
         $("productList").querySelectorAll(".btn-remove-product").forEach((btn) => {
           btn.onclick = async () => {
@@ -2041,6 +2375,7 @@
       setHero(data.user?.email || email, "—", "—");
       showSessionUI(data.user || { email });
       await refreshBiz();
+      try { await loadAnalytics(); } catch (_) {}
       await revealAdminLink();
     } catch (e) {
       setError(e.message);
