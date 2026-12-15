@@ -1181,6 +1181,28 @@
       margin-top: 10px;
     }
 
+  
+    /* Single billing switch only — no secondary option bar */
+    .billing-toggle-wrap {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 10px !important;
+      flex-wrap: nowrap !important;
+    }
+    #billingCycle {
+      display: none !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    .billing-cycle-hint {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #0b6e4f;
+      min-width: 4.5rem;
+    }
+    .billing-label { display: none !important; }
+
   </style>
 </head>
 <body>
@@ -1394,12 +1416,12 @@
       </div>
 
       <div class="billing-toggle-wrap">
-        <span class="billing-label" id="billLabelMonthly">Monthly</span>
-        <button type="button" class="billing-switch" id="billingSwitch" role="switch" aria-checked="false" title="Toggle annual billing">
+        <button type="button" class="billing-switch" id="billingSwitch" role="switch" aria-checked="false" title="Toggle monthly or annual billing" aria-label="Billing cycle: monthly or annual">
           <span class="billing-knob"></span>
         </button>
-        <span class="billing-label" id="billLabelAnnual">Annual <em class="save-pill">Save ~10%</em></span>
-        <select id="billingCycle" hidden>
+        <span class="billing-cycle-hint" id="billLabelMonthly">Monthly</span>
+        <span class="billing-cycle-hint" id="billLabelAnnual" hidden>Annual</span>
+        <select id="billingCycle" hidden aria-hidden="true" style="display:none !important;position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;">
           <option value="monthly" selected>Monthly</option>
           <option value="annual">Annual</option>
         </select>
@@ -2244,8 +2266,12 @@
     if (sel) sel.value = cycle;
     const sw = $("billingSwitch");
     if (sw) sw.setAttribute("aria-checked", cycle === "annual" ? "true" : "false");
-    if ($("billLabelMonthly")) $("billLabelMonthly").classList.toggle("is-active", cycle === "monthly");
-    if ($("billLabelAnnual")) $("billLabelAnnual").classList.toggle("is-active", cycle === "annual");
+    if ($("billLabelMonthly")) {
+      $("billLabelMonthly").hidden = false;
+      $("billLabelMonthly").textContent = cycle === "annual" ? "Annual" : "Monthly";
+      $("billLabelMonthly").classList.add("is-active");
+    }
+    if ($("billLabelAnnual")) $("billLabelAnnual").hidden = true;
     if (window.__truemarkPlans && $("planGrid") && typeof planFeatureHtml === "function") {
       $("planGrid").innerHTML = window.__truemarkPlans
         .map(function (p) { return planFeatureHtml(p.code, p); })
@@ -2280,23 +2306,7 @@
         setBillingCycle(on ? "monthly" : "annual");
       });
     }
-    // Labels act as the "option bar" — must change cycle (not only the switch)
-    const labM = document.getElementById("billLabelMonthly");
-    const labA = document.getElementById("billLabelAnnual");
-    if (labM) {
-      labM.setAttribute("role", "button");
-      labM.tabIndex = 0;
-      labM.addEventListener("click", function () { setBillingCycle("monthly"); });
-      labM.addEventListener("keydown", function (e) {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setBillingCycle("monthly"); }
-      });
-    }
-    if (labA) {
-      labA.setAttribute("role", "button");
-      labA.tabIndex = 0;
-      labA.addEventListener("click", function () { setBillingCycle("annual"); });
-      labA.addEventListener("keydown", function (e) {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setBillingCycle("annual"); }
+    // Billing cycle is controlled only by the switch above.
       });
     }
     // Initial active label state
