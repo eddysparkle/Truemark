@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '9.3.1';
+const VERSION = '9.3.3';
 /* TrueMark Worker RELEASE CANDIDATE 9.0.0
  * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
  * placeholder barcode rejection, scored search, POST /identify multi-method engine.
@@ -1992,48 +1992,27 @@ async function lookupOpenFdaDrugName(query, env) {
 
 
 async function searchOpenFactsCountryAware(query, env) {
+  // Lean probe for latency (demos / commercial reliability)
   const q = clean(query, 100);
   if (q.length < 2) return [];
   const hits = [];
   const seen = new Set();
-  // Country-biased facets help NG/US/CA/AU discovery when the name is common
-  const countryTags = [
-    '', // worldwide
-    'countries_tags=en:nigeria',
-    'countries_tags=en:ghana',
-    'countries_tags=en:kenya',
-    'countries_tags=en:south-africa',
-    'countries_tags=en:united-states',
-    'countries_tags=en:canada',
-    'countries_tags=en:australia',
-    'countries_tags=en:united-kingdom'
-  ];
-  const bases = [
-    'https://world.openfoodfacts.org',
-    'https://world.openbeautyfacts.org',
-    'https://world.openproductsfacts.org'
-  ];
-  const jobs = [];
-  for (const base of bases) {
-    for (const ctag of countryTags.slice(0, 5)) {
-      // limit concurrency: worldwide + a few countries
-      let url =
-        base +
-        '/cgi/search.pl?search_terms=' +
-        encodeURIComponent(q) +
-        '&search_simple=1&action=process&json=1&page_size=5';
-      if (ctag) url += '&tagtype_0=countries&tag_contains_0=contains&tag_0=' + encodeURIComponent(ctag.replace('countries_tags=','').replace('en:',''));
-      jobs.push({ base, url });
+  const jobs = [
+    {
+      base: 'https://world.openfoodfacts.org',
+      url: 'https://world.openfoodfacts.org/cgi/search.pl?search_terms=' + encodeURIComponent(q) + '&search_simple=1&action=process&json=1&page_size=4'
+    },
+    {
+      base: 'https://world.openbeautyfacts.org',
+      url: 'https://world.openbeautyfacts.org/cgi/search.pl?search_terms=' + encodeURIComponent(q) + '&search_simple=1&action=process&json=1&page_size=4'
     }
-  }
-  // Cap jobs to avoid worker CPU timeout
-  const limited = jobs.slice(0, 12);
+  ];
   await Promise.all(
-    limited.map(async (job) => {
+    jobs.map(async (job) => {
       try {
         const res = await fetch(job.url, {
-          headers: { 'User-Agent': 'TrueMark/9.2.4 (multi-region search)' },
-          signal: AbortSignal.timeout(8000)
+          headers: { 'User-Agent': 'TrueMark/9.3.2 (latency-optimized)' },
+          signal: AbortSignal.timeout(4500)
         });
         if (!res.ok) return;
         const data = await res.json();
@@ -2056,8 +2035,8 @@ async function searchOpenFactsCountryAware(query, env) {
             quantity: p.quantity || '',
             ingredients: p.ingredients_text || '',
             confidence: 'external_catalogue',
-            match_score: 60,
-            source: 'openfacts_multiregion',
+            match_score: 58,
+            source: 'openfacts_fast',
             source_url: code ? job.base + '/product/' + code : ''
           });
         }
@@ -2086,27 +2065,16 @@ async function searchExternalByName(query, env) {
     out.push(p);
   }
 
-  // Query variants: full string + meaningful tokens (skip tiny words)
   const stop = new Set(['the', 'and', 'for', 'with', 'from', 'de', 'la', 'le', 'el']);
   const tokens = normalize(q)
     .split(/\s+/)
     .map((t) => t.trim())
     .filter((t) => t.length >= 3 && !stop.has(t));
+
   const queryVariants = [q];
-  // Prefer beauty-related shorter queries
-  if (tokens.length >= 2) {
-    queryVariants.push(tokens.slice(0, 2).join(' '));
-    queryVariants.push(tokens[tokens.length - 2] + ' ' + tokens[tokens.length - 1]);
-  }
-  if (/(lightening|whitening|brightening)/i.test(q)) {
-    queryVariants.push('lightening oil');
-    queryVariants.push('skin lightening oil');
-    queryVariants.push('body oil');
-  }
-  if (/glow|booster/i.test(q)) {
-    queryVariants.push('glow oil');
-    queryVariants.push('booster oil');
-  }
+  if (tokens.length >= 2) queryVariants.push(tokens.slice(-2).join(' '));
+  if (/(lightening|whitening)/i.test(q)) queryVariants.push('lightening oil');
+
   const uniqueQueries = [];
   const qSeen = new Set();
   for (const v of queryVariants) {
@@ -2117,44 +2085,22 @@ async function searchExternalByName(query, env) {
   }
 
   const bases = [
-    {
-      key: 'openfoodfacts',
-      search: 'https://world.openfoodfacts.org/cgi/search.pl',
-      product: 'https://world.openfoodfacts.org/product/'
-    },
-    {
-      key: 'openbeautyfacts',
-      search: 'https://world.openbeautyfacts.org/cgi/search.pl',
-      product: 'https://world.openbeautyfacts.org/product/'
-    },
-    {
-      key: 'openproductsfacts',
-      search: 'https://world.openproductsfacts.org/cgi/search.pl',
-      product: 'https://world.openproductsfacts.org/product/'
-    }
+    { key: 'openbeautyfacts', search: 'https://world.openbeautyfacts.org/cgi/search.pl', product: 'https://world.openbeautyfacts.org/product/' },
+    { key: 'openfoodfacts', search: 'https://world.openfoodfacts.org/cgi/search.pl', product: 'https://world.openfoodfacts.org/product/' }
   ];
 
   const jobs = [];
-  for (const vq of uniqueQueries.slice(0, 4)) {
-    for (const ep of bases) {
-      jobs.push({ ep, vq });
-    }
+  for (const vq of uniqueQueries.slice(0, 2)) {
+    for (const ep of bases) jobs.push({ ep, vq });
   }
 
   await Promise.all(
     jobs.map(async ({ ep, vq }) => {
       try {
-        const url =
-          ep.search +
-          '?search_terms=' +
-          encodeURIComponent(vq) +
-          '&search_simple=1&action=process&json=1&page_size=6';
+        const url = ep.search + '?search_terms=' + encodeURIComponent(vq) + '&search_simple=1&action=process&json=1&page_size=4';
         const res = await fetch(url, {
-          headers: {
-            'User-Agent':
-              'TrueMark/9.2.3 (product-intelligence; https://eddysparkle.github.io/Truemark/)'
-          },
-          signal: AbortSignal.timeout(9000)
+          headers: { 'User-Agent': 'TrueMark/9.3.2 (https://eddysparkle.github.io/Truemark/)' },
+          signal: AbortSignal.timeout(5000)
         });
         if (!res.ok) return;
         const data = await res.json();
@@ -2164,33 +2110,34 @@ async function searchExternalByName(query, env) {
           const code = p.code || '';
           const score =
             normalize(name).includes(normalize(q)) ? 72 :
-            tokens.filter((t) => normalize(name + ' ' + (p.brands || '')).includes(t)).length >= 2 ? 64 :
-            56;
-          pushHit(
-            {
-              id: (ep.key === 'openfoodfacts' ? 'off_' : ep.key + '_') + (code || normalize(name).slice(0, 28)),
-              name: name || p.brands,
-              brand: p.brands || '',
-              manufacturer: p.manufacturing_places || '',
-              category:
-                (p.categories_tags && String(p.categories_tags[0] || '').replace(/^en:/, '')) ||
-                (ep.key === 'openbeautyfacts' ? 'Beauty & cosmetics' : 'General merchandise'),
-              image_url: p.image_front_small_url || p.image_url || p.image_front_url || '',
-              barcode: code,
-              quantity: p.quantity || '',
-              countries: p.countries || '',
-              ingredients: p.ingredients_text || '',
-              confidence: 'external_catalogue',
-              match_score: score,
-              source: ep.key,
-              source_url: code ? ep.product + code : ''
-            },
-            score
-          );
+            tokens.filter((t) => normalize(name + ' ' + (p.brands || '')).includes(t)).length >= 2 ? 64 : 56;
+          pushHit({
+            id: (ep.key === 'openfoodfacts' ? 'off_' : ep.key + '_') + (code || normalize(name).slice(0, 28)),
+            name: name || p.brands,
+            brand: p.brands || '',
+            manufacturer: p.manufacturing_places || '',
+            category: (p.categories_tags && String(p.categories_tags[0] || '').replace(/^en:/, '')) || (ep.key === 'openbeautyfacts' ? 'Beauty & cosmetics' : 'General merchandise'),
+            image_url: p.image_front_small_url || p.image_url || p.image_front_url || '',
+            barcode: code,
+            quantity: p.quantity || '',
+            countries: p.countries || '',
+            ingredients: p.ingredients_text || '',
+            confidence: 'external_catalogue',
+            match_score: score,
+            source: ep.key,
+            source_url: code ? ep.product + code : ''
+          }, score);
         }
       } catch (_) {}
     })
   );
+
+  if (out.length < 2) {
+    try {
+      const regional = await searchOpenFactsCountryAware(q, env);
+      for (const h of regional) pushHit(h, h.match_score || 60);
+    } catch (_) {}
+  }
 
   if (/(minoxidil|tablet|capsule|drug|pharma|paracetamol|amoxicillin|lonart|coartem|ointment|syrup|ibuprofen|vitamin)/i.test(q)) {
     try {
@@ -2199,15 +2146,9 @@ async function searchExternalByName(query, env) {
     } catch (_) {}
   }
 
-  try {
-    const regional = await searchOpenFactsCountryAware(q, env);
-    for (const h of regional) pushHit(h, h.match_score || 60);
-  } catch (_) {}
-
   out.sort((a, b) => (b.match_score || 0) - (a.match_score || 0));
-  return out.slice(0, 15);
+  return out.slice(0, 12);
 }
-
 
 async function identifyProductPipeline(body, env) {
   const methods_tried = [];
@@ -2364,23 +2305,21 @@ async function identifyProductPipeline(body, env) {
     if (descQ && descQ.length > 5) qList.push(descQ);
     sources_checked.push({ key: 'openfoodfacts_search', name: 'Open Food Facts text search', status: 'checked' });
     sources_checked.push({ key: 'openfda', name: 'openFDA drug labels (when medicine-like)', status: 'checked' });
-    for (const q of qList.slice(0, 3)) {
+    for (const q of qList.slice(0, 1)) {
       try {
         const ext = await searchExternalByName(q, env);
         for (const p of ext) addCandidate(p, ['external_search', q], 20);
       } catch (_) {}
     }
 
-  // Brand-only fallback for market coverage (e.g. "Glow booster lightening oil" → also search "Glow")
-  if (nameQ) {
+  // Brand-token fallback only when primary search is thin
+  if (nameQ && candidates.length < 2) {
     const parts = normalize(nameQ).split(/\s+/).filter((t) => t.length >= 4);
     if (parts.length >= 1) {
-      for (const part of parts.slice(0, 3)) {
-        try {
-          const ext2 = await searchExternalByName(part, env);
-          for (const p of ext2) addCandidate(p, ['external_token', part], 12);
-        } catch (_) {}
-      }
+      try {
+        const ext2 = await searchExternalByName(parts[0], env);
+        for (const p of ext2) addCandidate(p, ['external_token', parts[0]], 12);
+      } catch (_) {}
     }
   }
   }
@@ -5685,6 +5624,13 @@ async function handleRequest(request, env) {
     return serveProductImage(decodeURIComponent(imageMatch[1]), env);
   }
 
+
+
+  const publicProdMatch = path.match(/^\/public\/product\/([^/]+)$/);
+  if (publicProdMatch && method === 'GET') {
+    return publicProductRoute(decodeURIComponent(publicProdMatch[1]), env);
+  }
+
   if (path === '/products/search' && method === 'GET') {
     return searchProductsRoute(url, env);
   }
@@ -5931,6 +5877,76 @@ if (path.startsWith('/products/barcode/') && method === 'GET') {
 /* -------------------------------------------------------------------------- */
 /* Worker entry point                                                         */
 /* -------------------------------------------------------------------------- */
+
+async function publicProductRoute(productId, env) {
+  const id = clean(productId, 100);
+  if (!id) return jsonResponse({ success: false, error: 'Product id required' }, 400);
+  try {
+    const db = requireDatabase(env);
+    let product = await getProductById(db, id);
+    let source_type = 'truemark_index';
+    if (!product) {
+      // Manufacturer listing
+      try {
+        const bp = await db.prepare(`
+          SELECT bp.*, b.legal_name, b.trading_name, b.status AS business_status
+          FROM business_products bp
+          INNER JOIN businesses b ON b.id = bp.business_id
+          WHERE bp.id = ? AND bp.status = 'active' AND b.status = 'approved'
+          LIMIT 1
+        `).bind(id).first();
+        if (bp) {
+          product = {
+            id: bp.id,
+            name: bp.name,
+            brand: bp.brand || '',
+            category: bp.category || '',
+            description: bp.description || '',
+            image_url: bp.image_url || '',
+            barcode: bp.barcode || '',
+            nafdac_number: bp.nafdac_number || '',
+            manufacturer: bp.legal_name || bp.trading_name || '',
+            record_type: 'manufacturer_registered'
+          };
+          source_type = 'manufacturer_registered';
+        }
+      } catch (_) {}
+    }
+    if (!product) {
+      return jsonResponse({
+        success: false,
+        error: 'Product not found',
+        disclaimer: 'Missing profile is not proof of counterfeit.'
+      }, 404);
+    }
+    const img = product.image_url || '';
+    return jsonResponse({
+      success: true,
+      product: {
+        id: product.id,
+        name: product.name,
+        brand: product.brand || '',
+        category: product.category || '',
+        description: product.description || '',
+        image_url: img || product.image_url || '',
+        barcode: product.barcode || '',
+        nafdac_number: product.nafdac_number || '',
+        manufacturer: product.manufacturer || '',
+        record_type: product.record_type || source_type
+      },
+      attribution: {
+        source_type,
+        label: source_type === 'manufacturer_registered'
+          ? 'Manufacturer-submitted on TrueMark Business (not independent authenticity verification)'
+          : 'TrueMark catalogue / index record (not unit authenticity)'
+      },
+      qr_target: 'https://eddysparkle.github.io/Truemark/product.html?id=' + encodeURIComponent(product.id),
+      disclaimer: 'A product profile and QR link share information. They do not prove the physical item in hand is genuine.'
+    });
+  } catch (e) {
+    return jsonResponse({ success: false, error: errorMessage(e) }, 500);
+  }
+}
 
 export default {
   async fetch(request, env) {
