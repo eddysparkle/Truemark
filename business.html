@@ -2301,15 +2301,12 @@
   (function initBillingToggle() {
     const sw = document.getElementById("billingSwitch");
     if (sw) {
-      sw.addEventListener("click", function () {
+      sw.addEventListener("click", function (e) {
+        e.preventDefault();
         const on = sw.getAttribute("aria-checked") === "true";
         setBillingCycle(on ? "monthly" : "annual");
       });
     }
-    // Billing cycle is controlled only by the switch above.
-      });
-    }
-    // Initial active label state
     setBillingCycle((document.getElementById("billingCycle") || {}).value || "monthly");
   })();
 
@@ -2413,11 +2410,13 @@
   }
 
 
-  $("btnPrimaryAuth").onclick = () => {
-    if (authMode === "signup") login(true);
-    else login(false);
-  };
-  $("btnSecondaryAuth").onclick = () => {
+  if ($("btnPrimaryAuth")) {
+    $("btnPrimaryAuth").onclick = () => {
+      if (authMode === "signup") login(true);
+      else login(false);
+    };
+  }
+  if ($("btnSecondaryAuth")) $("btnSecondaryAuth").onclick = () => {
     setAuthMode(authMode === "signup" ? "login" : "signup");
   };
   if ($("btnLogoutFooter")) $("btnLogoutFooter").onclick = logout;
