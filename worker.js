@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '9.3.3';
+const VERSION = '9.3.4';
 /* TrueMark Worker RELEASE CANDIDATE 9.0.0
  * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
  * placeholder barcode rejection, scored search, POST /identify multi-method engine.
@@ -5773,8 +5773,29 @@ if (path.startsWith('/products/barcode/') && method === 'GET') {
   if (path === '/verify/auth-code' && method === 'POST') {
     return verifyAuthCodeRoute(request, env);
   }
-  if (path === '/webhooks/paystack' && method === 'POST') {
+  // Paystack webhook — accept common URL variants (POST only)
+  if (
+    (path === '/webhooks/paystack' ||
+      path === '/webhook/paystack' ||
+      path === '/webhooks/paystack/' ||
+      path === '/api/webhooks/paystack') &&
+    method === 'POST'
+  ) {
     return paystackWebhookRoute(request, env);
+  }
+  if (
+    (path === '/webhooks/paystack' ||
+      path === '/webhook/paystack' ||
+      path === '/webhooks/paystack/' ||
+      path === '/api/webhooks/paystack') &&
+    method === 'GET'
+  ) {
+    return jsonResponse({
+      success: false,
+      error: 'Paystack webhooks must use HTTP POST, not GET. Open this URL only in Paystack Dashboard → Settings → API → Webhooks.',
+      correct_url: 'https://truemark-ai.edialeeghonghon.workers.dev/webhooks/paystack',
+      method: 'POST'
+    }, 405);
   }
   if (path === '/admin/products/remove' && method === 'POST') {
     try { return await adminRemoveProductRoute(request, env); }
