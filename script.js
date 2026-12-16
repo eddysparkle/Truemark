@@ -2035,24 +2035,46 @@
     }
   }
 
+  function revealAppShell() {
+    document.body.classList.add("app-shell-ready");
+  }
+
   function hideSplash() {
-    const el = $("appSplash");
+    var el = $("appSplash");
+    var needWelcome = false;
+    try {
+      needWelcome = shouldShowOnboarding();
+    } catch (e) {
+      needWelcome = false;
+    }
+
+    // Show onboarding FIRST so the bottom nav never flashes underneath
+    if (needWelcome) {
+      showOnboarding();
+    }
+
     if (el) {
       el.classList.add("is-done");
       el.setAttribute("aria-hidden", "true");
       setTimeout(function () {
         if (el.parentNode) el.parentNode.removeChild(el);
-      }, 500);
+      }, 450);
     }
-    // Always evaluate onboarding after splash (TWA + browser)
-    setTimeout(function () {
-      if (shouldShowOnboarding()) {
-        showOnboarding();
-      }
-    }, 200);
+
+    if (!needWelcome) {
+      revealAppShell();
+    }
+    // When onboarding is open, shell reveals only after hideOnboarding()
   }
+
+  var _origHideOnboarding = hideOnboarding;
+  hideOnboarding = function () {
+    _origHideOnboarding();
+    revealAppShell();
+  };
+
   window.addEventListener("load", function () {
-    setTimeout(hideSplash, 1500);
+    setTimeout(hideSplash, 1200);
   });
-  if (document.readyState === "complete") setTimeout(hideSplash, 1500);
+  if (document.readyState === "complete") setTimeout(hideSplash, 1200);
 })();
