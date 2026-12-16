@@ -4383,8 +4383,19 @@ body.onboarding-open {
   overflow: hidden !important;
   background: #06140f !important;
 }
+body.app-shell-ready {
+  background: var(--background, #f5f8f6) !important;
+}
+body.app-shell-ready.main-content,
+body.app-shell-ready main.container {
+  visibility: visible !important;
+  opacity: 1 !important;
+}
 html:has(body.onboarding-open) {
-  background: #06140f !important;
+  background: #06140f;
+}
+html:has(body.app-shell-ready) {
+  background: var(--background, #f5f8f6);
 }
 /* Fully remove chrome — visibility alone can still leave a white strip on some phones */
 body.onboarding-open .bottom-nav,
