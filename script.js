@@ -2074,7 +2074,7 @@
   };
 
   window.addEventListener("load", function () {
-    setTimeout(hideSplash, 1200);
+    setTimeout(hideSplash, 700);
   });
-  if (document.readyState === "complete") setTimeout(hideSplash, 1200);
+  if (document.readyState === "complete") setTimeout(hideSplash, 700);
 })();
