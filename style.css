@@ -4371,6 +4371,19 @@ body.drawer-open {
 body.onboarding-open {
   overflow: hidden;
 }
+body.onboarding-open .bottom-nav,
+body.onboarding-open .topbar,
+body.onboarding-open .install-bar {
+  visibility: hidden !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+}
+/* Until splash/onboarding finish, do not show main chrome */
+body:not(.app-shell-ready) .bottom-nav,
+body:not(.app-shell-ready) .topbar {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
 
 
 /* Barcode camera: keep viewfinder on screen, not under the fold */
