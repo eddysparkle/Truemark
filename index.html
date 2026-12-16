@@ -11,7 +11,14 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <!-- Critical: prevent bottom-nav flash before CSS/JS (splash + welcome) -->
   <style id="tm-critical-boot">
-    html, body { margin: 0; background: #06140f !important; }
+    /* Only dark during boot — never lock the real homepage black */
+    html, body { margin: 0; }
+    body:not(.app-shell-ready) {
+      background: #06140f;
+    }
+    body.app-shell-ready {
+      background: #f5f8f6 !important;
+    }
     body:not(.app-shell-ready) .bottom-nav,
     body:not(.app-shell-ready) .topbar,
     body:not(.app-shell-ready) .install-bar,
@@ -27,6 +34,10 @@
     body:not(.app-shell-ready) main.container {
       visibility: hidden !important;
       opacity: 0 !important;
+    }
+    body.app-shell-ready main.container {
+      visibility: visible !important;
+      opacity: 1 !important;
     }
     #appSplash.app-splash {
       position: fixed; inset: 0; z-index: 99999;
