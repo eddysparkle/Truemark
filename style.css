@@ -4242,11 +4242,18 @@ body.drawer-open {
 .onboarding {
   position: fixed;
   inset: 0;
-  z-index: 10000;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  min-height: 100%;
+  min-height: 100dvh;
+  z-index: 100000;
   background: #06140f;
   color: #fff;
   display: flex;
   flex-direction: column;
+  padding: 0;
+  margin: 0;
 }
 .onboarding[hidden] {
   display: none !important;
@@ -4341,9 +4348,13 @@ body.drawer-open {
   bottom: 0;
   z-index: 3;
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   padding: 16px 20px max(28px, env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, transparent, rgba(0,0,0,0.55) 40%);
+  /* Solid base so no white page/nav shows under the home-indicator area */
+  background:
+    linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.5) 28%, rgba(6,20,15,0.97) 70%),
+    #06140f;
 }
 .ob-btn {
   flex: 1;
@@ -4369,20 +4380,26 @@ body.drawer-open {
   transform: scale(0.98);
 }
 body.onboarding-open {
-  overflow: hidden;
+  overflow: hidden !important;
+  background: #06140f !important;
 }
+html:has(body.onboarding-open) {
+  background: #06140f !important;
+}
+/* Fully remove chrome — visibility alone can still leave a white strip on some phones */
 body.onboarding-open .bottom-nav,
 body.onboarding-open .topbar,
-body.onboarding-open .install-bar {
+body.onboarding-open .install-bar,
+body:not(.app-shell-ready) .bottom-nav,
+body:not(.app-shell-ready) .topbar,
+body:not(.app-shell-ready) .install-bar {
+  display: none !important;
   visibility: hidden !important;
   pointer-events: none !important;
   opacity: 0 !important;
-}
-/* Until splash/onboarding finish, do not show main chrome */
-body:not(.app-shell-ready) .bottom-nav,
-body:not(.app-shell-ready) .topbar {
-  visibility: hidden !important;
-  pointer-events: none !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
 }
 
 
