@@ -72,7 +72,7 @@
       color: var(--muted);
       line-height: 1.35;
     }
-    input, select, textarea, button {
+    input,  textarea, button {
       max-width: 100%;
     }
     input[type="text"],
@@ -170,6 +170,104 @@
       color: #fff; display: grid; place-items: center; font-size: 1rem;
       box-shadow: 0 6px 14px rgba(11, 110, 79, 0.25);
     }
+
+    .brand-mark-img {
+      padding: 0 !important;
+      overflow: hidden;
+      background: transparent !important;
+      box-shadow: 0 4px 12px rgba(11, 110, 79, 0.2);
+    }
+    .brand-mark-img img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      border-radius: 10px;
+    }
+    /* Native selects must stay fully hidden (global select{display:block} overrides [hidden]) */
+    #planSelect,
+    #billingCycle,
+    select[hidden] {
+      display: none !important;
+      visibility: hidden !important;
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+      appearance: none !important;
+      border: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    .checkout-bar {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #0a5c42 0%, #0b6e4f 45%, #0e8a62 100%);
+      color: #fff;
+      box-shadow: 0 12px 32px rgba(11, 110, 79, 0.2);
+    }
+    .checkout-bar .checkout-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .checkout-bar .hint {
+      color: rgba(255,255,255,0.95);
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+    .checkout-bar .checkout-sub {
+      margin: 0;
+      font-size: 0.75rem;
+      color: rgba(255,255,255,0.75);
+      font-weight: 500;
+    }
+    .btn-checkout-lg {
+      width: 100%;
+      background: #fff !important;
+      color: #0b6e4f !important;
+      font-weight: 800;
+      font-size: 0.95rem;
+      padding: 14px 18px;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+      letter-spacing: -0.01em;
+    }
+    .btn-checkout-lg:active { transform: scale(0.98); }
+    @media (min-width: 520px) {
+      .checkout-bar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .btn-checkout-lg {
+        width: auto;
+        min-width: 200px;
+        flex-shrink: 0;
+      }
+    }
+    /* Plan chips: room for labels + no cramped scroll feel */
+    .plan-chip-row {
+      gap: 10px;
+      padding-bottom: 14px;
+      margin-bottom: 4px;
+    }
+    .plan-chip {
+      padding: 10px 16px;
+      font-size: 0.8rem;
+    }
+
     .brand span span { color: var(--green); }
     .topbar {
       position: sticky;
@@ -333,7 +431,7 @@
       display: block; font-size: 0.78rem; font-weight: 700;
       margin: 10px 0 4px; color: #2a4a3e;
     }
-    input, select, textarea {
+    input, textarea {
       width: 100%; padding: 11px 12px; border-radius: 12px;
       border: 1px solid #cfe0d8; background: #fafcfb; font: inherit; color: var(--ink);
     }
@@ -1243,29 +1341,7 @@
       display: none !important;
     }
 
-    .checkout-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-top: 16px;
-      padding: 14px;
-      border-radius: 14px;
-      background: linear-gradient(135deg, #0b6e4f 0%, #0e8a62 100%);
-      color: #fff;
-    }
-    .checkout-bar .hint { color: rgba(255,255,255,0.9); margin: 0; }
-    .btn-checkout-lg {
-      background: #fff !important;
-      color: #0b6e4f !important;
-      font-weight: 800;
-      padding: 12px 18px;
-      border-radius: 12px;
-      border: none;
-      cursor: pointer;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.12);
-    }
+    /* checkout-bar styles defined once above (column layout + full-width CTA) */
     .sub-trust-row {
       display: flex;
       flex-wrap: wrap;
@@ -1465,7 +1541,9 @@
     <header class="topbar">
       <div class="topbar-row">
         <a class="brand" href="./business.html">
-          <span class="brand-mark">✓</span>
+          <span class="brand-mark brand-mark-img" aria-hidden="true">
+            <img src="icon-192.png?v=tm-mark-dec18" alt="" width="34" height="34">
+          </span>
           <span>True<span>Mark</span> Business</span>
         </a>
         <div class="top-actions">
@@ -1724,11 +1802,12 @@
       </div>
 
       <div class="checkout-bar">
-        <div>
-          <p class="hint" id="selectedPlanLabel">Select a paid plan to continue</p>
-          <select id="planSelect" hidden>
-            <option value="professional">professional</option>
-            <option value="business">business</option>
+        <div class="checkout-meta">
+          <p class="hint" id="selectedPlanLabel">Choose a plan above, then continue to payment</p>
+          <p class="checkout-sub">Paystack opens securely · plan activates after payment confirms</p>
+          <select id="planSelect" hidden aria-hidden="true">
+            <option value="professional">Professional</option>
+            <option value="business">Business</option>
           </select>
         </div>
         <button type="button" class="btn btn-primary btn-checkout-lg" id="btnCheckout">Continue to Paystack</button>
