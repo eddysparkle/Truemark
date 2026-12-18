@@ -979,6 +979,270 @@
       font-weight: 800;
       background: #f3faf7;
     }
+
+    /* ===== Plan picker (screenshot-style navigation, TrueMark colours) ===== */
+    .plans-section-title {
+      text-align: center;
+      margin: 0 0 6px;
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #102820;
+      letter-spacing: -0.02em;
+    }
+    .plans-section-sub {
+      text-align: center;
+      margin: 0 0 18px;
+      font-size: 0.9rem;
+      color: #5f7268;
+      line-height: 1.45;
+      max-width: 340px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .billing-seg {
+      display: flex;
+      width: 100%;
+      max-width: 420px;
+      margin: 0 auto 10px;
+      padding: 4px;
+      border-radius: 999px;
+      border: 1.5px solid #c5ddd2;
+      background: #f3faf7;
+      gap: 4px;
+    }
+    .billing-seg-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      border-radius: 999px;
+      padding: 10px 8px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #5f7268;
+      cursor: pointer;
+      line-height: 1.25;
+      transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+    }
+    .billing-seg-btn small {
+      display: block;
+      font-size: 0.65rem;
+      font-weight: 600;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+    .billing-seg-btn.is-active {
+      background: #0b6e4f;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(11, 110, 79, 0.28);
+    }
+    .billing-save-hint {
+      text-align: center;
+      margin: 0 0 16px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #0b6e4f;
+    }
+    .plan-chip-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px 2px 12px;
+      margin: 0 0 8px;
+      scrollbar-width: none;
+    }
+    .plan-chip-row::-webkit-scrollbar { display: none; }
+    .plan-chip {
+      flex: 0 0 auto;
+      border: 1.5px solid #c5ddd2;
+      background: #fff;
+      color: #3d5248;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .plan-chip.is-active {
+      background: #0b6e4f;
+      border-color: #0b6e4f;
+      color: #fff;
+    }
+    .plan-featured {
+      position: relative;
+      border-radius: 22px;
+      border: 2px solid #0b6e4f;
+      background: linear-gradient(180deg, #ffffff 0%, #f4fbf8 100%);
+      box-shadow:
+        0 0 0 1px rgba(11, 110, 79, 0.06),
+        0 16px 40px rgba(11, 110, 79, 0.12);
+      padding: 22px 18px 18px;
+      margin: 12px 0 16px;
+    }
+    .plan-featured-popular {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0b6e4f;
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(11, 110, 79, 0.3);
+    }
+    .plan-featured h3 {
+      margin: 8px 0 4px;
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #102820;
+      letter-spacing: -0.02em;
+    }
+    .plan-featured .pf-access {
+      margin: 0 0 14px;
+      font-size: 0.88rem;
+      color: #5f7268;
+      font-weight: 600;
+    }
+    .plan-featured .pf-price-block {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .plan-featured .pf-was {
+      margin: 0;
+      font-size: 0.9rem;
+      color: #9aaba2;
+      text-decoration: line-through;
+      font-weight: 600;
+    }
+    .plan-featured .pf-now {
+      margin: 0;
+      font-size: 2.15rem;
+      font-weight: 800;
+      color: #0b6e4f;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+    .plan-featured .pf-equiv {
+      margin: 6px 0 0;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #0b6e4f;
+    }
+    .plan-featured .pf-equiv u {
+      text-decoration: none;
+      border-bottom: 2px solid #0b6e4f;
+    }
+    .plan-featured .pf-pay-type {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #0b6e4f;
+      text-align: right;
+    }
+    .plan-featured .pf-list {
+      list-style: none;
+      margin: 16px 0 18px;
+      padding: 0;
+    }
+    .plan-featured .pf-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 7px 0;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #24352e;
+      line-height: 1.35;
+      border-bottom: 1px solid #e8f0ec;
+    }
+    .plan-featured .pf-list li:last-child { border-bottom: none; }
+    .plan-featured .pf-tick {
+      flex: 0 0 auto;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #0b6e4f;
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      margin-top: 1px;
+    }
+    .plan-featured .pf-badge {
+      margin-left: auto;
+      flex: 0 0 auto;
+      font-size: 0.62rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #e8f5ef;
+      color: #0b6e4f;
+    }
+    .plan-featured .pf-badge-alt {
+      background: #eef0ff;
+      color: #3b4cca;
+    }
+    .plan-featured .pf-cta {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 15px 18px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(135deg, #0b6e4f, #0e8a62);
+      color: #fff;
+      box-shadow: 0 10px 24px rgba(11, 110, 79, 0.28);
+    }
+    .plan-featured .pf-cta:active { transform: scale(0.98); }
+    .plan-featured .pf-cta[disabled] {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .plan-social {
+      text-align: center;
+      margin: 10px 0 6px;
+      font-size: 0.78rem;
+      color: #5f7268;
+      font-weight: 600;
+    }
+    .plan-trust-row {
+      display: flex;
+      justify-content: space-around;
+      gap: 8px;
+      margin: 14px 0 8px;
+      text-align: center;
+    }
+    .plan-trust-row div {
+      flex: 1;
+      font-size: 0.68rem;
+      color: #5f7268;
+      line-height: 1.3;
+    }
+    .plan-trust-row strong {
+      display: block;
+      font-size: 0.72rem;
+      color: #102820;
+      margin-bottom: 2px;
+    }
+    .billing-toggle-wrap {
+      display: none !important;
+    }
+
     .checkout-bar {
       display: flex;
       flex-wrap: wrap;
@@ -1182,26 +1446,17 @@
     }
 
   
-    /* Single billing switch only — no secondary option bar */
+    /* Old switch hidden — segmented tabs are the billing UI */
     .billing-toggle-wrap {
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      gap: 10px !important;
-      flex-wrap: nowrap !important;
+      display: none !important;
     }
     #billingCycle {
-      display: none !important;
-      visibility: hidden !important;
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      opacity: 0 !important;
       pointer-events: none !important;
     }
-    .billing-cycle-hint {
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: #0b6e4f;
-      min-width: 4.5rem;
-    }
-    .billing-label { display: none !important; }
 
   </style>
 </head>
@@ -1407,43 +1662,38 @@
     <div class="card sub-hero-card" style="margin-top:14px;">
       <div class="sub-hero">
         <p class="sub-kicker">TrueMark for Business</p>
-        <h2>Choose the protection level your brand needs</h2>
-        <p class="hint" style="margin:6px 0 0;">
-          Paid plans unlock manufacturer tools only. They never buy a “genuine” badge or hide consumer safety reports.
-          Higher tiers add the cost-saving features (analytics, geo monitoring, alerts, report inbox, API) that help you act faster.
-        </p>
-        <p class="hint">Paid plans unlock manufacturer tools only. They never buy a “genuine” badge or hide consumer safety reports. Consumers always keep free checks.</p>
-      </div>
+        
+      <h2 class="plans-section-title">Choose Your Plan</h2>
+      <p class="plans-section-sub">Unlock manufacturer tools for product listings, pack codes and scan insight. Paid plans never buy a “genuine” badge.</p>
 
-      <div class="billing-toggle-wrap">
-        <button type="button" class="billing-switch" id="billingSwitch" role="switch" aria-checked="false" title="Toggle monthly or annual billing" aria-label="Billing cycle: monthly or annual">
-          <span class="billing-knob"></span>
+      <select id="billingCycle" hidden aria-hidden="true"><option value="monthly" selected>Monthly</option><option value="annual">Annual</option></select>
+      <div class="billing-seg" role="tablist" aria-label="Billing cycle">
+        <button type="button" class="billing-seg-btn is-active" data-cycle="monthly" id="segMonthly" role="tab" aria-selected="true">
+          Monthly
+          <small>Flexible</small>
         </button>
-        <span class="billing-cycle-hint" id="billLabelMonthly">Monthly</span>
-        <span class="billing-cycle-hint" id="billLabelAnnual" hidden>Annual</span>
-        <select id="billingCycle" hidden aria-hidden="true" style="display:none !important;position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;">
-          <option value="monthly" selected>Monthly</option>
-          <option value="annual">Annual</option>
-        </select>
+        <button type="button" class="billing-seg-btn" data-cycle="annual" id="segAnnual" role="tab" aria-selected="false">
+          Annual
+          <small>Best value</small>
+        </button>
+      </div>
+      <p class="billing-save-hint" id="billingSaveHint">Switch to Annual to save on Professional &amp; Business</p>
+
+      <div class="plan-chip-row" id="planChipRow" role="tablist" aria-label="Plan tier"></div>
+
+      <div id="planFeatured" class="plan-featured">
+        <p class="msg">Loading plans…</p>
       </div>
 
-      
-      <div class="card value-after-pay" id="valueAfterPay" style="margin-top:12px;border-color:#a7f3d0;background:linear-gradient(180deg,#f0fdf4,#fff);">
-        <h3 style="margin:0 0 6px;color:#0b6e4f;">After you pay — what you unlock</h3>
-        <p class="hint" style="margin:0 0 8px;">
-          Subscription unlocks listing capacity on TrueMark. Add products the same day — shoppers can search your product name and see it as manufacturer-registered.
-        </p>
-        <ul style="margin:0;padding-left:18px;font-size:0.88rem;line-height:1.5;color:var(--ink);">
-          <li>Listings appear in consumer search (improves database coverage for everyone)</li>
-          <li>Access to scan analytics and report tools on eligible plans</li>
-          <li>Ability to generate authentication codes (Professional and above)</li>
-        </ul>
-        <p class="hint" style="margin:10px 0 0;">
-          Paid plans never buy a “genuine” badge. List accurately; admin approval may still apply to new company applications.
-        </p>
+      <p class="plan-social" id="planSocial">Most brands start on Professional</p>
+      <div class="plan-trust-row">
+        <div><strong>Secure payment</strong>Paystack · encrypted</div>
+        <div><strong>Cancel anytime</strong>No lock-in on monthly</div>
+        <div><strong>Support</strong>Email · business portal</div>
       </div>
 
-      <div class="plan-grid" id="planGrid"><p class="msg">Loading plans…</p></div>
+      <div class="plan-grid" id="planGrid" hidden aria-hidden="true"></div>
+
 
       <div class="compare-wrap">
         <h3 class="compare-title">Compare features</h3>
@@ -2033,6 +2283,8 @@
     }
   }
 
+  var selectedPlanCode = "professional";
+
   const PLAN_FEATURES = {
     starter: {
       badge: "Free",
@@ -2203,112 +2455,232 @@
     try {
       const data = await api("/business/plans");
       const plans = data.plans || [];
-      if ($("planGrid")) {
-        if (!plans.length) {
-          $("planGrid").innerHTML = '<p class="msg">No plans available.</p>';
-          return;
-        }
-        // Prefer known order
-        const order = ["starter", "professional", "business", "enterprise"];
-        const sorted = plans.slice().sort(function (a, b) {
-          return order.indexOf(a.code) - order.indexOf(b.code);
-        });
-        window.__truemarkPlans = sorted;
-        $("planGrid").innerHTML = sorted.map(function (plan) {
-          return planFeatureHtml(plan.code, plan);
+      window.__truemarkPlans = plans;
+      if (!plans.length) {
+        if ($("planFeatured")) $("planFeatured").innerHTML = '<p class="msg">No plans available.</p>';
+        return;
+      }
+      var codes = plans.map(function (p) { return String(p.code).toLowerCase(); });
+      if (codes.indexOf(selectedPlanCode) < 0) {
+        selectedPlanCode = codes.indexOf("professional") >= 0 ? "professional" : codes[0];
+      }
+      renderPlanChips(plans);
+      renderFeaturedPlan();
+      // keep hidden select options in sync
+      var ps = $("planSelect");
+      if (ps) {
+        ps.innerHTML = plans.map(function (p) {
+          return '<option value="' + esc(String(p.code).toLowerCase()) + '">' + esc(p.name || p.code) + "</option>";
         }).join("");
-
-        $("planGrid").querySelectorAll(".plan-btn[data-plan]").forEach(function (btn) {
-          btn.onclick = function () {
-            const code = btn.getAttribute("data-plan");
-            const selectable = btn.getAttribute("data-selectable") === "1";
-            $("planGrid").querySelectorAll(".plan-btn").forEach(function (b) {
-              b.classList.remove("selected");
-            });
-            btn.classList.add("selected");
-            const label = $("selectedPlanLabel");
-            if (label) {
-              label.textContent = selectable
-                ? "Selected: " + code + " — continue to payment below"
-                : code === "starter"
-                ? "Starter is free — upgrade when you need analytics or pack codes"
-                : "Enterprise is custom — email successfulutomi@gmail.com";
-            }
-            const sel = $("planSelect");
-            if (sel && selectable) {
-              let opt = Array.prototype.find.call(sel.options, function (o) {
-                return o.value === code;
-              });
-              if (!opt) {
-                opt = document.createElement("option");
-                opt.value = code;
-                opt.textContent = code;
-                sel.appendChild(opt);
-              }
-              sel.value = code;
-            }
-            if (code === "enterprise") {
-              window.location.href =
-                "mailto:successfulutomi@gmail.com?subject=TrueMark%20Enterprise%20plan";
-            }
-          };
-        });
+        if (selectedPlanCode) ps.value = selectedPlanCode;
       }
     } catch (e) {
+      if ($("planFeatured")) $("planFeatured").textContent = e.message;
       if ($("planGrid")) $("planGrid").textContent = e.message;
     }
   }
 
   window.refreshBiz = refreshBiz;
 
+
+  function currentCycle() {
+    var sel = $("billingCycle");
+    return (sel && sel.value) || "monthly";
+  }
+
   function setBillingCycle(cycle) {
-    const sel = $("billingCycle");
+    cycle = cycle === "annual" ? "annual" : "monthly";
+    var sel = $("billingCycle");
     if (sel) sel.value = cycle;
-    const sw = $("billingSwitch");
-    if (sw) sw.setAttribute("aria-checked", cycle === "annual" ? "true" : "false");
-    if ($("billLabelMonthly")) {
-      $("billLabelMonthly").hidden = false;
-      $("billLabelMonthly").textContent = cycle === "annual" ? "Annual" : "Monthly";
-      $("billLabelMonthly").classList.add("is-active");
+    document.querySelectorAll(".billing-seg-btn").forEach(function (b) {
+      var on = b.getAttribute("data-cycle") === cycle;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    var hint = $("billingSaveHint");
+    if (hint) {
+      hint.textContent = cycle === "annual"
+        ? "Annual billing selected — lower effective monthly rate"
+        : "Switch to Annual to save on Professional & Business";
     }
-    if ($("billLabelAnnual")) $("billLabelAnnual").hidden = true;
-    if (window.__truemarkPlans && $("planGrid") && typeof planFeatureHtml === "function") {
-      $("planGrid").innerHTML = window.__truemarkPlans
-        .map(function (p) { return planFeatureHtml(p.code, p); })
-        .join("");
-      $("planGrid").querySelectorAll(".plan-btn[data-plan]").forEach(function (btn) {
-        btn.onclick = function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          const code = btn.getAttribute("data-plan");
-          const selectable = btn.getAttribute("data-selectable") === "1";
-          $("planGrid").querySelectorAll(".plan-btn").forEach(function (c) { c.classList.remove("selected"); });
-          btn.classList.add("selected");
-          if ($("selectedPlanLabel")) {
-            $("selectedPlanLabel").textContent = selectable
-              ? ("Selected: " + code + " (" + cycle + ") — continue to Paystack")
-              : (code === "starter" ? "Starter is free — upgrade for analytics & pack codes" : "Enterprise — contact sales");
-          }
-          if (selectable && $("planSelect")) $("planSelect").value = code;
-          if (code === "enterprise") {
-            window.location.href = "mailto:successfulutomi@gmail.com?subject=TrueMark%20Enterprise%20plan";
-          }
-        };
-      });
+    renderFeaturedPlan();
+  }
+
+  function featureBadge(text) {
+    if (/unlimited/i.test(text)) return '<span class="pf-badge">Unlimited</span>';
+    if (/api/i.test(text)) return '<span class="pf-badge pf-badge-alt">API</span>';
+    if (/geo|advanced/i.test(text)) return '<span class="pf-badge">Pro</span>';
+    return "";
+  }
+
+  function renderFeaturedPlan() {
+    var box = $("planFeatured");
+    if (!box) return;
+    var plans = window.__truemarkPlans || [];
+    if (!plans.length) {
+      box.innerHTML = '<p class="msg">No plans available.</p>';
+      return;
+    }
+    var plan = null;
+    for (var i = 0; i < plans.length; i++) {
+      if (String(plans[i].code).toLowerCase() === selectedPlanCode) {
+        plan = plans[i];
+        break;
+      }
+    }
+    if (!plan) plan = plans[0];
+    var code = String(plan.code || "").toLowerCase();
+    selectedPlanCode = code;
+    var meta = PLAN_FEATURES[code] || {
+      badge: plan.name,
+      headline: plan.name,
+      hook: plan.description || "",
+      features: ["Max products: " + (plan.max_products || "—")],
+      cta: "Select plan",
+      selectable: code !== "starter" && code !== "enterprise"
+    };
+    var cycle = currentCycle();
+    var monthly = Number(plan.price_monthly_kobo || 0) / 100;
+    var annual = Number(plan.price_annual_kobo || 0) / 100;
+
+    var wasHtml = "";
+    var nowLabel = "Custom";
+    var equiv = "";
+    var payType = "";
+    if (code === "starter") {
+      nowLabel = "₦0";
+      equiv = "Free forever";
+      payType = "FREE";
+    } else if (code === "enterprise") {
+      nowLabel = "Custom";
+      equiv = "Volume pricing";
+      payType = "CONTACT";
+    } else if (cycle === "annual" && annual > 0) {
+      var full = monthly * 12;
+      if (full > annual) {
+        wasHtml = '<p class="pf-was">₦' + full.toLocaleString() + "</p>";
+      }
+      nowLabel = "₦" + annual.toLocaleString();
+      equiv = '= Just <u>₦' + Math.round(annual / 12).toLocaleString() + "/month</u>";
+      payType = "ANNUAL";
+    } else if (monthly > 0) {
+      nowLabel = "₦" + monthly.toLocaleString();
+      equiv = "Billed monthly";
+      payType = "MONTHLY";
+    }
+
+    var popular = (code === "professional")
+      ? '<span class="plan-featured-popular">★ Most popular</span>'
+      : (code === "business" ? '<span class="plan-featured-popular">Business tier</span>' : "");
+
+    var feats = (meta.features || []).map(function (f) {
+      return (
+        "<li><span class=\"pf-tick\">✓</span><span>" +
+        esc(f) +
+        "</span>" +
+        featureBadge(f) +
+        "</li>"
+      );
+    }).join("");
+
+    var ctaLabel = meta.cta || "Continue";
+    if (meta.selectable) ctaLabel = "Get " + (plan.name || "plan") + " access";
+    if (code === "starter") ctaLabel = "Continue with Starter (free)";
+    if (code === "enterprise") ctaLabel = "Contact sales";
+
+    box.innerHTML =
+      popular +
+      "<h3>" + esc(plan.name || code) + "</h3>" +
+      '<p class="pf-access">' + esc(meta.headline || meta.hook || "") + "</p>" +
+      '<div class="pf-price-block">' +
+        "<div>" + wasHtml + '<p class="pf-now">' + nowLabel + "</p>" +
+        (equiv ? '<p class="pf-equiv">' + equiv + "</p>" : "") +
+        "</div>" +
+        (payType ? '<div class="pf-pay-type">' + payType + "</div>" : "") +
+      "</div>" +
+      '<ul class="pf-list">' + feats + "</ul>" +
+      '<button type="button" class="pf-cta" id="planFeaturedCta">' + esc(ctaLabel) + "</button>";
+
+    // chips active state
+    document.querySelectorAll(".plan-chip").forEach(function (ch) {
+      ch.classList.toggle("is-active", ch.getAttribute("data-plan") === code);
+    });
+
+    var social = $("planSocial");
+    if (social) {
+      social.textContent = code === "professional"
+        ? "Most brands choose Professional"
+        : code === "business"
+          ? "For teams that need geo monitoring & auth codes"
+          : code === "starter"
+            ? "Start free — upgrade when you need analytics"
+            : "Enterprise is tailored to your volume";
+    }
+
+    var ps = $("planSelect");
+    if (ps && meta.selectable) ps.value = code;
+
+    var cta = $("planFeaturedCta");
+    if (cta) {
+      cta.onclick = function () {
+        if (code === "enterprise") {
+          window.location.href = "mailto:successfulutomi@gmail.com?subject=TrueMark%20Enterprise%20plan";
+          return;
+        }
+        if (code === "starter") {
+          if ($("selectedPlanLabel")) $("selectedPlanLabel").textContent = "Starter is free — no payment required";
+          return;
+        }
+        if (ps) ps.value = code;
+        if ($("selectedPlanLabel")) {
+          $("selectedPlanLabel").textContent = "Selected: " + (plan.name || code) + " (" + cycle + ")";
+        }
+        var btn = $("btnCheckout");
+        if (btn) btn.click();
+      };
     }
   }
 
+  function renderPlanChips(plans) {
+    var row = $("planChipRow");
+    if (!row) return;
+    var order = ["starter", "professional", "business", "enterprise"];
+    var sorted = plans.slice().sort(function (a, b) {
+      return order.indexOf(String(a.code).toLowerCase()) - order.indexOf(String(b.code).toLowerCase());
+    });
+    row.innerHTML = sorted.map(function (p) {
+      var c = String(p.code || "").toLowerCase();
+      var label = p.name || c;
+      if (c === "professional") label = "Professional";
+      return (
+        '<button type="button" class="plan-chip' +
+        (c === selectedPlanCode ? " is-active" : "") +
+        '" data-plan="' + esc(c) + '">' + esc(label) + "</button>"
+      );
+    }).join("");
+    row.querySelectorAll(".plan-chip").forEach(function (ch) {
+      ch.onclick = function () {
+        selectedPlanCode = ch.getAttribute("data-plan");
+        renderFeaturedPlan();
+      };
+    });
+  }
+
+  function planFeatureHtml(code, plan) {
+    // kept for compatibility; grid is hidden
+    return "";
+  }
+
+
   (function initBillingToggle() {
-    const sw = document.getElementById("billingSwitch");
-    if (sw) {
-      sw.addEventListener("click", function (e) {
-        e.preventDefault();
-        const on = sw.getAttribute("aria-checked") === "true";
-        setBillingCycle(on ? "monthly" : "annual");
+    document.querySelectorAll(".billing-seg-btn").forEach(function (b) {
+      b.addEventListener("click", function () {
+        setBillingCycle(b.getAttribute("data-cycle"));
       });
-    }
+    });
     setBillingCycle((document.getElementById("billingCycle") || {}).value || "monthly");
   })();
+
 
   const PAY_HISTORY_KEY = "truemarkBizPayHistory";
   function getPayHistory() {
