@@ -1501,11 +1501,11 @@
   function getNotifPrefs() {
     try {
       return Object.assign(
-        { safety: true, reminder: "off", enabled: false },
+        { safety: true, reminder: "3x", enabled: true },
         JSON.parse(localStorage.getItem(TM_NOTIF_KEY) || "{}")
       );
     } catch (e) {
-      return { safety: true, reminder: "off", enabled: false };
+      return { safety: true, reminder: "3x", enabled: true };
     }
   }
 
@@ -1655,85 +1655,99 @@
     }
   }
 
-  function renderNotifSettings() {
-    var host = $("notifSettings");
-    if (!host) return;
+  function openNotifPreferences() {
     var prefs = getNotifPrefs();
     var perm = notifSupported() ? Notification.permission : "unsupported";
-    host.innerHTML =
-      '<div class="notif-card">' +
-      "<h3>Notifications</h3>" +
-      '<p class="notif-lead">Safety notices and optional shopping reminders. No ads.</p>' +
-      '<p class="notif-status">Permission: <strong>' +
-      String(perm) +
-      "</strong></p>" +
-      '<label class="notif-row"><input type="checkbox" id="notifSafety"' +
-      (prefs.safety ? " checked" : "") +
-      "/> Product safety notices</label>" +
-      '<label class="notif-row">Reminders' +
-      '<select id="notifReminder">' +
-      '<option value="off"' +
-      (prefs.reminder === "off" ? " selected" : "") +
-      ">Off</option>" +
-      '<option value="3x"' +
-      (prefs.reminder === "3x" ? " selected" : "") +
-      ">About 3× per week</option>" +
-      '<option value="daily"' +
-      (prefs.reminder === "daily" ? " selected" : "") +
-      ">Daily</option>" +
-      "</select></label>" +
-      '<button type="button" class="notif-enable-btn" id="notifEnableBtn">' +
-      (perm === "granted" ? "Save preferences" : "Enable notifications") +
-      "</button>" +
-      '<button type="button" class="notif-test-btn" id="notifTestBtn">Send test notification</button>' +
-      "</div>";
-
-    var enableBtn = $("notifEnableBtn");
-    if (enableBtn) {
-      enableBtn.onclick = async function () {
-        var permission = await ensureNotifPermission();
-        if (permission !== "granted") {
-          if (typeof showToast === "function") {
-            showToast(permission === "denied" ? "Notifications blocked in browser settings" : "Notifications not available");
-          }
-          renderNotifSettings();
-          return;
-        }
-        var next = {
-          enabled: true,
-          safety: !!($("notifSafety") && $("notifSafety").checked),
-          reminder: ($("notifReminder") && $("notifReminder").value) || "off"
-        };
+    var msg =
+      "TrueMark notifications\n\n" +
+      "Permission: " + perm + "\n" +
+      "Safety notices: " + (prefs.safety ? "ON" : "OFF") + "\n" +
+      "Reminders: " + (prefs.reminder || "off") + "\n\n" +
+      "OK = keep automatic notifications\n" +
+      "Cancel = turn notifications OFF on this device";
+    if (window.confirm(msg)) {
+      // Keep on — optionally re-request if default
+      ensureNotifPermission().then(function (p) {
+        var next = { enabled: p === "granted", safety: true, reminder: prefs.reminder === "off" ? "3x" : prefs.reminder };
+        if (p !== "granted") next.enabled = false;
         setNotifPrefs(next);
-        await syncPushSubscription(next);
-        if (typeof showToast === "function") showToast("Notification preferences saved");
-        renderNotifSettings();
-      };
-    }
-    var testBtn = $("notifTestBtn");
-    if (testBtn) {
-      testBtn.onclick = async function () {
-        var permission = await ensureNotifPermission();
-        if (permission !== "granted") {
-          if (typeof showToast === "function") showToast("Allow notifications first");
-          return;
-        }
-        await showLocalNotification(
-          "TrueMark",
-          "Notifications are working. You will only get safety notices and reminders you chose.",
-          "truemark-test",
-          "./"
-        );
-      };
+        if (p === "granted") syncPushSubscription(next);
+        if (typeof showToast === "function") showToast(p === "granted" ? "Notifications stay on" : "Permission not granted");
+      });
+    } else {
+      var off = { enabled: false, safety: false, reminder: "off" };
+      setNotifPrefs(off);
+      if (typeof showToast === "function") showToast("Notifications turned off on this device");
     }
   }
 
   function initNotifications() {
-    renderNotifSettings();
-    // Delay so permission / SW are ready after splash
+    // Automatic for all users until they opt out (drawer → Notification preferences)
+    var prefs = getNotifPrefs();
+    if (!prefs || prefs.enabled === undefined) {
+      prefs = { safety: true, reminder: "3x", enabled: true };
+      setNotifPrefs(prefs);
+    }
+    // Soft-request permission once (browsers only show prompt after a gesture on some platforms —
+    // we still try; first scan/open often counts after user interaction)
+    var askedKey = "truemark_notif_asked_v1";
+    var alreadyAsked = false;
+    try { alreadyAsked = localStorage.getItem(askedKey) === "1"; } catch (e) {}
+
+    function go() {
+      if (!notifSupported()) return;
+      if (Notification.permission === "granted") {
+        var p = getNotifPrefs();
+        if (p.enabled !== false) {
+          p.enabled = true;
+          if (!p.reminder || p.reminder === "off") p.reminder = "3x";
+          if (p.safety === undefined) p.safety = true;
+          setNotifPrefs(p);
+          syncPushSubscription(p);
+        }
+        runNotifOnLaunch();
+        return;
+      }
+      if (Notification.permission === "denied") return;
+      // Request automatically the first time
+      if (!alreadyAsked || getNotifPrefs().enabled !== false) {
+        ensureNotifPermission().then(function (permission) {
+          try { localStorage.setItem(askedKey, "1"); } catch (e2) {}
+          if (permission === "granted") {
+            var next = { enabled: true, safety: true, reminder: "3x" };
+            setNotifPrefs(next);
+            syncPushSubscription(next);
+            showLocalNotification(
+              "TrueMark",
+              "You will get product safety notices and light shopping reminders. Turn off anytime in the menu.",
+              "truemark-welcome",
+              "./"
+            );
+            setTimeout(runNotifOnLaunch, 1000);
+          } else {
+            // User blocked or dismissed — stay quiet
+            var soft = getNotifPrefs();
+            soft.enabled = false;
+            setNotifPrefs(soft);
+          }
+        });
+      }
+    }
+
+    // After splash / first paint; also bind drawer control
+    setTimeout(go, 1800);
     setTimeout(function () {
-      runNotifOnLaunch();
-    }, 2500);
+      var btn = document.getElementById("drawerNotif");
+      if (btn && !btn._tmBound) {
+        btn._tmBound = true;
+        btn.addEventListener("click", function () {
+          openNotifPreferences();
+          var drawer = document.getElementById("sideDrawer") || document.querySelector(".drawer");
+          if (drawer) drawer.classList.remove("open");
+          document.body.classList.remove("drawer-open");
+        });
+      }
+    }, 800);
   }
 
   document.addEventListener("DOMContentLoaded", function () {
