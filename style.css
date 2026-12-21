@@ -5069,18 +5069,22 @@ body:not(.app-shell-ready) .install-bar {
 }
 
 
-/* Notification preferences sheet */
+/* Notification preferences sheet — open together, no lonely blur */
 .notif-sheet-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(8, 24, 18, 0.45);
-  z-index: 120;
+  background: rgba(8, 24, 18, 0.4);
+  z-index: 200;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease;
+  visibility: hidden;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none; /* avoid heavy blur lag on mobile */
 }
 .notif-sheet-backdrop.open {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
 }
 .notif-sheet {
@@ -5088,18 +5092,24 @@ body:not(.app-shell-ready) .install-bar {
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 121;
+  z-index: 201;
   background: #fff;
   border-radius: 20px 20px 0 0;
   padding: 12px 18px calc(18px + env(safe-area-inset-bottom, 0px));
   box-shadow: 0 -12px 40px rgba(0,0,0,0.18);
-  transform: translateY(110%);
-  transition: transform 0.25s ease;
+  transform: translateY(100%);
+  opacity: 1;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s;
   max-width: 520px;
   margin: 0 auto;
+  will-change: transform;
 }
 .notif-sheet.open {
   transform: translateY(0);
+  visibility: visible;
+  pointer-events: auto;
 }
 .notif-sheet-handle {
   width: 40px;
