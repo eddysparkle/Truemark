@@ -52,6 +52,9 @@
     document.body.classList.remove("drawer-open");
   }
 
+  // Expose so script.js can fully close the drawer (e.g. after notification preferences Done)
+  window.closeTrueMarkDrawer = closeDrawer;
+
   function toggleDrawer() {
     if (isDrawerOpen()) closeDrawer();
     else openDrawer();
