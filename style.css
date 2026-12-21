@@ -33,7 +33,7 @@ body {
   font-family: "DM Sans", sans-serif;
   background: var(--background);
   color: var(--text);
-  padding-bottom: 100px;
+  padding-bottom: calc(var(--nav-height, 72px) + max(12px, env(safe-area-inset-bottom, 0px)) + 8px);
   overflow-x: hidden;
 }
 
@@ -3856,7 +3856,7 @@ body.drawer-open {
 
 /* ========== Bottom discover grid — fills empty gap ========== */
 .tm-discover {
-  margin: 8px 0 28px;
+  margin: 8px 0 12px;
   padding: 18px 16px 20px;
   border-radius: 20px;
   background:
