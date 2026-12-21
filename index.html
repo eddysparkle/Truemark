@@ -312,7 +312,7 @@
       <div class="demo-scan-card">
         <div class="demo-scan-media">
           <img
-            src="https://images.unsplash.com/photo-1556745753-b2904692e9d5?w=900&q=80"
+            src="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=900&q=80"
             alt="Person using a smartphone while shopping"
             width="900"
             height="600"
@@ -661,6 +661,47 @@
     }
   })();
   </script>
+
+
+  <!-- Notification preferences (toggle sheet — not browser confirm) -->
+  <div class="notif-sheet-backdrop" id="notifSheetBackdrop" hidden></div>
+  <div class="notif-sheet" id="notifSheet" hidden role="dialog" aria-label="Notification preferences" aria-modal="true">
+    <div class="notif-sheet-handle" aria-hidden="true"></div>
+    <h3 class="notif-sheet-title">Notifications</h3>
+    <p class="notif-sheet-lead">Safety notices and light shopping reminders. No ads.</p>
+    <div class="notif-toggle-row">
+      <div>
+        <strong>All notifications</strong>
+        <span>Master switch for this device</span>
+      </div>
+      <label class="tm-switch">
+        <input type="checkbox" id="notifToggleMaster" />
+        <span class="tm-switch-ui"></span>
+      </label>
+    </div>
+    <div class="notif-toggle-row">
+      <div>
+        <strong>Safety notices</strong>
+        <span>When new official alert links appear</span>
+      </div>
+      <label class="tm-switch">
+        <input type="checkbox" id="notifToggleSafety" />
+        <span class="tm-switch-ui"></span>
+      </label>
+    </div>
+    <div class="notif-toggle-row">
+      <div>
+        <strong>Shopping reminders</strong>
+        <span>About 3 times per week</span>
+      </div>
+      <label class="tm-switch">
+        <input type="checkbox" id="notifToggleReminder" />
+        <span class="tm-switch-ui"></span>
+      </label>
+    </div>
+    <p class="notif-sheet-status" id="notifSheetStatus"></p>
+    <button type="button" class="notif-sheet-done" id="notifSheetDone">Done</button>
+  </div>
 
 </body>
 </html>
