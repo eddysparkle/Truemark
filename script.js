@@ -450,16 +450,35 @@
 
   function addScanAgainButton() {
     const btn = $("scanAgain");
-    if (btn) {
-      btn.onclick = function () {
-        const sr = $("scanResult");
-        if (sr) {
-          sr.hidden = true;
-          sr.innerHTML = "";
+    if (!btn) return;
+    btn.onclick = function (e) {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      const sr = $("scanResult");
+      if (sr) {
+        sr.hidden = true;
+        sr.innerHTML = "";
+      }
+      if ($("scannerStatus")) {
+        $("scannerStatus").textContent = "Choose barcode scanning or photograph the label.";
+      }
+      // Re-open scanner so the button actually continues the flow
+      if (typeof openScanner === "function") {
+        openScanner();
+      } else {
+        const modal = $("scannerModal");
+        if (modal) {
+          modal.classList.add("open");
+          modal.setAttribute("aria-hidden", "false");
         }
-        if ($("scannerStatus")) $("scannerStatus").textContent = "Choose a scanning method to begin.";
-      };
-    }
+      }
+      try {
+        const box = document.querySelector(".scanner-box");
+        if (box) box.scrollIntoView({ block: "start", behavior: "smooth" });
+      } catch (err) {}
+    };
   }
 
   /* ---------- Results ---------- */
@@ -1472,9 +1491,255 @@
   }
 
   /* ---------- Boot ---------- */
+  
+
+  /* ========== Notifications (safety + optional reminders) ========== */
+  var TM_NOTIF_KEY = "truemark_notif_prefs_v1";
+  var TM_NOTIF_LAST = "truemark_notif_last_v1";
+  var TM_SAFETY_SEEN = "truemark_safety_seen_v1";
+
+  function getNotifPrefs() {
+    try {
+      return Object.assign(
+        { safety: true, reminder: "off", enabled: false },
+        JSON.parse(localStorage.getItem(TM_NOTIF_KEY) || "{}")
+      );
+    } catch (e) {
+      return { safety: true, reminder: "off", enabled: false };
+    }
+  }
+
+  function setNotifPrefs(p) {
+    localStorage.setItem(TM_NOTIF_KEY, JSON.stringify(p));
+  }
+
+  function notifSupported() {
+    return typeof window !== "undefined" && "Notification" in window && "serviceWorker" in navigator;
+  }
+
+  async function ensureNotifPermission() {
+    if (!notifSupported()) return "unsupported";
+    if (Notification.permission === "granted") return "granted";
+    if (Notification.permission === "denied") return "denied";
+    try {
+      return await Notification.requestPermission();
+    } catch (e) {
+      return "denied";
+    }
+  }
+
+  async function showLocalNotification(title, body, tag, url) {
+    if (!notifSupported() || Notification.permission !== "granted") return false;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg && reg.active) {
+        reg.active.postMessage({
+          type: "SHOW_NOTIFICATION",
+          title: title,
+          body: body,
+          tag: tag || "truemark-local",
+          url: url || "./"
+        });
+        return true;
+      }
+    } catch (e) {}
+    try {
+      new Notification(title, { body: body, icon: "./icon-192.png", tag: tag || "truemark-local" });
+      return true;
+    } catch (e2) {
+      return false;
+    }
+  }
+
+  async function syncPushSubscription(prefs) {
+    if (!notifSupported() || Notification.permission !== "granted") return;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.getSubscription();
+      var vapidRes = await fetch(API_BASE + "/push/vapid-public-key").catch(function () { return null; });
+      var vapidJson = vapidRes && vapidRes.ok ? await vapidRes.json() : null;
+      var publicKey = vapidJson && vapidJson.publicKey;
+
+      if (publicKey && !sub) {
+        try {
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey)
+          });
+        } catch (e) {
+          console.warn("TrueMark push subscribe:", e);
+        }
+      }
+
+      if (sub) {
+        await fetch(API_BASE + "/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            subscription: sub.toJSON(),
+            preferences: prefs,
+            platform: navigator.userAgent || ""
+          })
+        }).catch(function () {});
+      } else {
+        // Still save preferences without endpoint (local reminders only)
+        await fetch(API_BASE + "/push/preferences", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ preferences: prefs, local_only: true })
+        }).catch(function () {});
+      }
+    } catch (e) {
+      console.warn("TrueMark notif sync:", e);
+    }
+  }
+
+  function urlBase64ToUint8Array(base64String) {
+    var padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    var base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    var rawData = atob(base64);
+    var outputArray = new Uint8Array(rawData.length);
+    for (var i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+  }
+
+  function reminderDue(prefs) {
+    if (!prefs || prefs.reminder === "off") return false;
+    var last = 0;
+    try { last = Number(localStorage.getItem(TM_NOTIF_LAST) || 0); } catch (e) {}
+    var elapsed = Date.now() - last;
+    if (prefs.reminder === "daily") return elapsed > 20 * 60 * 60 * 1000; // ~20h
+    if (prefs.reminder === "3x") return elapsed > 2.2 * 24 * 60 * 60 * 1000; // ~2.2 days
+    return false;
+  }
+
+  async function runNotifOnLaunch() {
+    var prefs = getNotifPrefs();
+    if (!prefs.enabled || Notification.permission !== "granted") return;
+
+    if (prefs.reminder !== "off" && reminderDue(prefs)) {
+      var ok = await showLocalNotification(
+        "TrueMark",
+        "Scan before you buy — check a product in a few seconds.",
+        "truemark-reminder",
+        "./#scan"
+      );
+      if (ok) {
+        try { localStorage.setItem(TM_NOTIF_LAST, String(Date.now())); } catch (e) {}
+      }
+    }
+
+    if (prefs.safety) {
+      try {
+        var res = await fetch(API_BASE + "/alerts");
+        var data = await res.json();
+        var items = []
+          .concat((data && data.alerts) || [])
+          .concat((data && data.nafdac_alerts) || []);
+        if (items.length) {
+          var top = items[0];
+          var id = String((top && (top.id || top.title || top.headline)) || "");
+          var seen = "";
+          try { seen = localStorage.getItem(TM_SAFETY_SEEN) || ""; } catch (e) {}
+          if (id && id !== seen) {
+            await showLocalNotification(
+              "TrueMark safety",
+              String(top.title || top.headline || "New safety resource available").slice(0, 120),
+              "truemark-safety",
+              "./#alerts"
+            );
+            try { localStorage.setItem(TM_SAFETY_SEEN, id); } catch (e2) {}
+          }
+        }
+      } catch (e3) {}
+    }
+  }
+
+  function renderNotifSettings() {
+    var host = $("notifSettings");
+    if (!host) return;
+    var prefs = getNotifPrefs();
+    var perm = notifSupported() ? Notification.permission : "unsupported";
+    host.innerHTML =
+      '<div class="notif-card">' +
+      "<h3>Notifications</h3>" +
+      '<p class="notif-lead">Safety notices and optional shopping reminders. No ads.</p>' +
+      '<p class="notif-status">Permission: <strong>' +
+      String(perm) +
+      "</strong></p>" +
+      '<label class="notif-row"><input type="checkbox" id="notifSafety"' +
+      (prefs.safety ? " checked" : "") +
+      "/> Product safety notices</label>" +
+      '<label class="notif-row">Reminders' +
+      '<select id="notifReminder">' +
+      '<option value="off"' +
+      (prefs.reminder === "off" ? " selected" : "") +
+      ">Off</option>" +
+      '<option value="3x"' +
+      (prefs.reminder === "3x" ? " selected" : "") +
+      ">About 3× per week</option>" +
+      '<option value="daily"' +
+      (prefs.reminder === "daily" ? " selected" : "") +
+      ">Daily</option>" +
+      "</select></label>" +
+      '<button type="button" class="notif-enable-btn" id="notifEnableBtn">' +
+      (perm === "granted" ? "Save preferences" : "Enable notifications") +
+      "</button>" +
+      '<button type="button" class="notif-test-btn" id="notifTestBtn">Send test notification</button>' +
+      "</div>";
+
+    var enableBtn = $("notifEnableBtn");
+    if (enableBtn) {
+      enableBtn.onclick = async function () {
+        var permission = await ensureNotifPermission();
+        if (permission !== "granted") {
+          if (typeof showToast === "function") {
+            showToast(permission === "denied" ? "Notifications blocked in browser settings" : "Notifications not available");
+          }
+          renderNotifSettings();
+          return;
+        }
+        var next = {
+          enabled: true,
+          safety: !!($("notifSafety") && $("notifSafety").checked),
+          reminder: ($("notifReminder") && $("notifReminder").value) || "off"
+        };
+        setNotifPrefs(next);
+        await syncPushSubscription(next);
+        if (typeof showToast === "function") showToast("Notification preferences saved");
+        renderNotifSettings();
+      };
+    }
+    var testBtn = $("notifTestBtn");
+    if (testBtn) {
+      testBtn.onclick = async function () {
+        var permission = await ensureNotifPermission();
+        if (permission !== "granted") {
+          if (typeof showToast === "function") showToast("Allow notifications first");
+          return;
+        }
+        await showLocalNotification(
+          "TrueMark",
+          "Notifications are working. You will only get safety notices and reminders you chose.",
+          "truemark-test",
+          "./"
+        );
+      };
+    }
+  }
+
+  function initNotifications() {
+    renderNotifSettings();
+    // Delay so permission / SW are ready after splash
+    setTimeout(function () {
+      runNotifOnLaunch();
+    }, 2500);
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     try { displayHistory(); } catch (err) { console.warn("displayHistory", err); }
     try { renderWatchlist(); } catch (err) { console.warn("renderWatchlist", err); }
+    try { initNotifications(); } catch (err) { console.warn("initNotifications", err); }
 
     const searchForm = $("searchForm");
     if (searchForm) {
