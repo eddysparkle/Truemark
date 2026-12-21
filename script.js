@@ -1655,29 +1655,105 @@
     }
   }
 
-  function openNotifPreferences() {
+  function closeNotifSheet() {
+    var sheet = $("notifSheet");
+    var back = $("notifSheetBackdrop");
+    if (sheet) {
+      sheet.hidden = true;
+      sheet.classList.remove("open");
+    }
+    if (back) {
+      back.hidden = true;
+      back.classList.remove("open");
+    }
+  }
+
+  function applyNotifSheetToUI() {
     var prefs = getNotifPrefs();
-    var perm = notifSupported() ? Notification.permission : "unsupported";
-    var msg =
-      "TrueMark notifications\n\n" +
-      "Permission: " + perm + "\n" +
-      "Safety notices: " + (prefs.safety ? "ON" : "OFF") + "\n" +
-      "Reminders: " + (prefs.reminder || "off") + "\n\n" +
-      "OK = keep automatic notifications\n" +
-      "Cancel = turn notifications OFF on this device";
-    if (window.confirm(msg)) {
-      // Keep on — optionally re-request if default
-      ensureNotifPermission().then(function (p) {
-        var next = { enabled: p === "granted", safety: true, reminder: prefs.reminder === "off" ? "3x" : prefs.reminder };
-        if (p !== "granted") next.enabled = false;
-        setNotifPrefs(next);
-        if (p === "granted") syncPushSubscription(next);
-        if (typeof showToast === "function") showToast(p === "granted" ? "Notifications stay on" : "Permission not granted");
-      });
-    } else {
-      var off = { enabled: false, safety: false, reminder: "off" };
-      setNotifPrefs(off);
-      if (typeof showToast === "function") showToast("Notifications turned off on this device");
+    var master = $("notifToggleMaster");
+    var safety = $("notifToggleSafety");
+    var reminder = $("notifToggleReminder");
+    var status = $("notifSheetStatus");
+    var on = prefs.enabled !== false;
+    if (master) master.checked = on && (notifSupported() ? Notification.permission !== "denied" : true);
+    if (safety) {
+      safety.checked = !!prefs.safety && on;
+      safety.disabled = !on;
+    }
+    if (reminder) {
+      reminder.checked = prefs.reminder !== "off" && on;
+      reminder.disabled = !on;
+    }
+    if (status) {
+      if (!notifSupported()) status.textContent = "Notifications are not supported in this browser.";
+      else if (Notification.permission === "denied") status.textContent = "Blocked in browser settings. Enable TrueMark notifications in your phone settings to use these switches.";
+      else if (Notification.permission === "granted") status.textContent = on ? "Notifications are on for this device." : "Notifications are off on this device.";
+      else status.textContent = "Allow notifications when your browser asks, so these switches can work.";
+    }
+  }
+
+  async function saveNotifFromSheet() {
+    var masterOn = !!( $("notifToggleMaster") && $("notifToggleMaster").checked );
+    var safetyOn = !!( $("notifToggleSafety") && $("notifToggleSafety").checked );
+    var reminderOn = !!( $("notifToggleReminder") && $("notifToggleReminder").checked );
+
+    if (masterOn && notifSupported() && Notification.permission !== "granted") {
+      var perm = await ensureNotifPermission();
+      if (perm !== "granted") {
+        masterOn = false;
+        if ($("notifToggleMaster")) $("notifToggleMaster").checked = false;
+      }
+    }
+
+    var next = {
+      enabled: masterOn,
+      safety: masterOn && safetyOn,
+      reminder: masterOn && reminderOn ? "3x" : "off"
+    };
+    setNotifPrefs(next);
+    if (masterOn && Notification.permission === "granted") {
+      await syncPushSubscription(next);
+    }
+    applyNotifSheetToUI();
+    if (typeof showToast === "function") {
+      showToast(masterOn ? "Notifications updated" : "Notifications turned off");
+    }
+  }
+
+  function openNotifPreferences() {
+    var sheet = $("notifSheet");
+    var back = $("notifSheetBackdrop");
+    applyNotifSheetToUI();
+    if (back) {
+      back.hidden = false;
+      back.classList.add("open");
+    }
+    if (sheet) {
+      sheet.hidden = false;
+      sheet.classList.add("open");
+    }
+    // Wire toggles once
+    ["notifToggleMaster", "notifToggleSafety", "notifToggleReminder"].forEach(function (id) {
+      var el = $(id);
+      if (el && !el._tmBound) {
+        el._tmBound = true;
+        el.addEventListener("change", function () {
+          if (id === "notifToggleMaster" && el.checked === false) {
+            if ($("notifToggleSafety")) $("notifToggleSafety").checked = false;
+            if ($("notifToggleReminder")) $("notifToggleReminder").checked = false;
+          }
+          saveNotifFromSheet();
+        });
+      }
+    });
+    var done = $("notifSheetDone");
+    if (done && !done._tmBound) {
+      done._tmBound = true;
+      done.addEventListener("click", closeNotifSheet);
+    }
+    if (back && !back._tmBound) {
+      back._tmBound = true;
+      back.addEventListener("click", closeNotifSheet);
     }
   }
 
