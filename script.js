@@ -1658,14 +1658,18 @@
   function closeNotifSheet() {
     var sheet = $("notifSheet");
     var back = $("notifSheetBackdrop");
-    if (sheet) {
-      sheet.hidden = true;
-      sheet.classList.remove("open");
-    }
-    if (back) {
-      back.hidden = true;
-      back.classList.remove("open");
-    }
+    if (sheet) sheet.classList.remove("open");
+    if (back) back.classList.remove("open");
+    // Keep in DOM for exit animation, then hide
+    setTimeout(function () {
+      if (sheet && !sheet.classList.contains("open")) {
+        sheet.hidden = true;
+        sheet.setAttribute("aria-hidden", "true");
+      }
+      if (back && !back.classList.contains("open")) {
+        back.hidden = true;
+      }
+    }, 280);
   }
 
   function applyNotifSheetToUI() {
@@ -1723,38 +1727,76 @@
   function openNotifPreferences() {
     var sheet = $("notifSheet");
     var back = $("notifSheetBackdrop");
+
+    // Close side drawer first so we do not stack two overlays / empty blur
+    try {
+      var drawer = $("sideDrawer");
+      var dback = $("drawerBackdrop");
+      var toggle = $("menuToggle");
+      if (drawer) {
+        drawer.classList.remove("open");
+        drawer.setAttribute("aria-hidden", "true");
+      }
+      if (dback) {
+        dback.hidden = true;
+        dback.classList.remove("open");
+      }
+      document.body.classList.remove("drawer-open");
+      if (toggle) toggle.setAttribute("aria-expanded", "false");
+    } catch (e) {}
+
     applyNotifSheetToUI();
+
+    function wireOnce() {
+      ["notifToggleMaster", "notifToggleSafety", "notifToggleReminder"].forEach(function (id) {
+        var el = $(id);
+        if (el && !el._tmBound) {
+          el._tmBound = true;
+          el.addEventListener("change", function () {
+            if (id === "notifToggleMaster" && el.checked === false) {
+              if ($("notifToggleSafety")) $("notifToggleSafety").checked = false;
+              if ($("notifToggleReminder")) $("notifToggleReminder").checked = false;
+            }
+            saveNotifFromSheet();
+          });
+        }
+      });
+      var done = $("notifSheetDone");
+      if (done && !done._tmBound) {
+        done._tmBound = true;
+        done.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          closeNotifSheet();
+        });
+      }
+      if (back && !back._tmBound) {
+        back._tmBound = true;
+        back.addEventListener("click", function (ev) {
+          // Only close when sheet is already visible (avoid flash-close)
+          if (sheet && sheet.classList.contains("open")) closeNotifSheet();
+        });
+      }
+    }
+
+    wireOnce();
+
+    // Show both in the same paint: unhide without .open, then rAF add .open together
     if (back) {
       back.hidden = false;
-      back.classList.add("open");
+      back.classList.remove("open");
     }
     if (sheet) {
       sheet.hidden = false;
-      sheet.classList.add("open");
+      sheet.setAttribute("aria-hidden", "false");
+      sheet.classList.remove("open");
     }
-    // Wire toggles once
-    ["notifToggleMaster", "notifToggleSafety", "notifToggleReminder"].forEach(function (id) {
-      var el = $(id);
-      if (el && !el._tmBound) {
-        el._tmBound = true;
-        el.addEventListener("change", function () {
-          if (id === "notifToggleMaster" && el.checked === false) {
-            if ($("notifToggleSafety")) $("notifToggleSafety").checked = false;
-            if ($("notifToggleReminder")) $("notifToggleReminder").checked = false;
-          }
-          saveNotifFromSheet();
-        });
-      }
+
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        if (back) back.classList.add("open");
+        if (sheet) sheet.classList.add("open");
+      });
     });
-    var done = $("notifSheetDone");
-    if (done && !done._tmBound) {
-      done._tmBound = true;
-      done.addEventListener("click", closeNotifSheet);
-    }
-    if (back && !back._tmBound) {
-      back._tmBound = true;
-      back.addEventListener("click", closeNotifSheet);
-    }
   }
 
   function initNotifications() {
@@ -1816,11 +1858,26 @@
       var btn = document.getElementById("drawerNotif");
       if (btn && !btn._tmBound) {
         btn._tmBound = true;
-        btn.addEventListener("click", function () {
-          openNotifPreferences();
-          var drawer = document.getElementById("sideDrawer") || document.querySelector(".drawer");
-          if (drawer) drawer.classList.remove("open");
+        btn.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          // Close drawer immediately, open sheet next frame (no empty blur)
+          var drawer = document.getElementById("sideDrawer");
+          var dback = document.getElementById("drawerBackdrop");
+          if (drawer) {
+            drawer.classList.remove("open");
+            drawer.setAttribute("aria-hidden", "true");
+          }
+          if (dback) {
+            dback.hidden = true;
+            dback.classList.remove("open");
+          }
           document.body.classList.remove("drawer-open");
+          var toggle = document.getElementById("menuToggle");
+          if (toggle) toggle.setAttribute("aria-expanded", "false");
+          setTimeout(function () {
+            openNotifPreferences();
+          }, 60);
         });
       }
     }, 800);
