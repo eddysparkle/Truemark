@@ -5007,7 +5007,7 @@ body:not(.app-shell-ready) .install-bar {
 
 
 /* Notification settings */
-.notif-section { margin: 12px 0 18px; }
+.notif-section { display: none !important; margin: 0; height: 0; overflow: hidden; }
 .notif-card {
   background: #fff;
   border: 1px solid #d7e8de;
