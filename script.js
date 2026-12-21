@@ -1655,12 +1655,39 @@
     }
   }
 
+  function closeDrawerFully() {
+    var drawer = $("sideDrawer");
+    var dback = $("drawerBackdrop");
+    var toggle = $("menuToggle");
+    if (drawer) {
+      drawer.classList.remove("open");
+      drawer.setAttribute("aria-hidden", "true");
+    }
+    if (dback) {
+      dback.classList.remove("open");
+      dback.hidden = true;
+    }
+    document.body.classList.remove("drawer-open");
+    if (toggle) {
+      toggle.classList.remove("is-open");
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.setAttribute("aria-label", "Open menu");
+    }
+    if (typeof window.closeTrueMarkDrawer === "function") {
+      try { window.closeTrueMarkDrawer(); } catch (e) {}
+    }
+  }
+
   function closeNotifSheet() {
     var sheet = $("notifSheet");
     var back = $("notifSheetBackdrop");
     if (sheet) sheet.classList.remove("open");
     if (back) back.classList.remove("open");
     document.body.classList.remove("notif-sheet-open");
+
+    // Always hide the hamburger / drawer when preferences are closed
+    closeDrawerFully();
+
     setTimeout(function () {
       if (sheet && !sheet.classList.contains("open")) {
         sheet.hidden = true;
@@ -1728,21 +1755,9 @@
     var sheet = $("notifSheet");
     var back = $("notifSheetBackdrop");
 
-    // Close side drawer first so we do not stack two overlays / empty blur
+    // Close side drawer fully so hamburger does not stay in open state
     try {
-      var drawer = $("sideDrawer");
-      var dback = $("drawerBackdrop");
-      var toggle = $("menuToggle");
-      if (drawer) {
-        drawer.classList.remove("open");
-        drawer.setAttribute("aria-hidden", "true");
-      }
-      if (dback) {
-        dback.hidden = true;
-        dback.classList.remove("open");
-      }
-      document.body.classList.remove("drawer-open");
-      if (toggle) toggle.setAttribute("aria-expanded", "false");
+      closeDrawerFully();
     } catch (e) {}
 
     applyNotifSheetToUI();
