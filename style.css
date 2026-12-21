@@ -5073,8 +5073,8 @@ body:not(.app-shell-ready) .install-bar {
 .notif-sheet-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(8, 24, 18, 0.4);
-  z-index: 200;
+  background: rgba(8, 24, 18, 0.45);
+  z-index: 10050;
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
@@ -5092,7 +5092,7 @@ body:not(.app-shell-ready) .install-bar {
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 201;
+  z-index: 10051;
   background: #fff;
   border-radius: 20px 20px 0 0;
   padding: 12px 18px calc(18px + env(safe-area-inset-bottom, 0px));
@@ -5206,4 +5206,16 @@ body:not(.app-shell-ready) .install-bar {
   background: linear-gradient(135deg, #0b6e4f, #0e8a62);
   color: #fff;
   cursor: pointer;
+}
+
+
+/* Keep notification sheet above home bottom bar and drawer */
+body.notif-sheet-open .bottom-nav,
+body.notif-sheet-open nav.bottom-nav {
+  visibility: hidden !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+}
+body.notif-sheet-open {
+  overflow: hidden;
 }
