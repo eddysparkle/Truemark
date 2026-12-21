@@ -1660,7 +1660,7 @@
     var back = $("notifSheetBackdrop");
     if (sheet) sheet.classList.remove("open");
     if (back) back.classList.remove("open");
-    // Keep in DOM for exit animation, then hide
+    document.body.classList.remove("notif-sheet-open");
     setTimeout(function () {
       if (sheet && !sheet.classList.contains("open")) {
         sheet.hidden = true;
@@ -1791,6 +1791,7 @@
       sheet.classList.remove("open");
     }
 
+    document.body.classList.add("notif-sheet-open");
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
         if (back) back.classList.add("open");
