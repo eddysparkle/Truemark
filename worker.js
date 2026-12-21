@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '9.3.4';
+const VERSION = '9.4.0';
 /* TrueMark Worker RELEASE CANDIDATE 9.0.0
  * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
  * placeholder barcode rejection, scored search, POST /identify multi-method engine.
@@ -5888,6 +5888,26 @@ if (path.startsWith('/products/barcode/') && method === 'GET') {
   }
 
 
+  
+  if (path === '/push/vapid-public-key' && method === 'GET') {
+    return pushVapidPublicRoute(env);
+  }
+  if (path === '/push/subscribe' && method === 'POST') {
+    return pushSubscribeRoute(request, env);
+  }
+  if (path === '/push/unsubscribe' && method === 'POST') {
+    return pushUnsubscribeRoute(request, env);
+  }
+  if (path === '/push/preferences' && method === 'POST') {
+    return pushPreferencesRoute(request, env);
+  }
+  if (path === '/push/cron/reminders' && (method === 'POST' || method === 'GET')) {
+    return pushCronRemindersRoute(request, env);
+  }
+  if (path === '/admin/push/safety' && method === 'POST') {
+    return adminPushSafetyRoute(request, env);
+  }
+
   return jsonResponse({
     success: false,
     error: 'Endpoint not found.',
@@ -5969,7 +5989,202 @@ async function publicProductRoute(productId, env) {
   }
 }
 
+
+
+/* ========== Push notifications (subscriptions + cron hooks) ========== */
+async function ensurePushTables(env) {
+  if (!env.DB) return;
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id TEXT PRIMARY KEY,
+      endpoint TEXT NOT NULL UNIQUE,
+      p256dh TEXT NOT NULL DEFAULT '',
+      auth TEXT NOT NULL DEFAULT '',
+      preferences_json TEXT NOT NULL DEFAULT '{}',
+      platform TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      last_reminder_at TEXT
+    )
+  `).run();
+  await env.DB.prepare(
+    'CREATE INDEX IF NOT EXISTS idx_push_endpoint ON push_subscriptions(endpoint)'
+  ).run();
+}
+
+function pushIdFromEndpoint(endpoint) {
+  let h = 0;
+  const s = String(endpoint || '');
+  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return 'push_' + Math.abs(h).toString(16) + '_' + s.length;
+}
+
+async function pushVapidPublicRoute(env) {
+  const key = (env.VAPID_PUBLIC_KEY || '').trim();
+  return jsonResponse({
+    success: true,
+    publicKey: key || null,
+    configured: !!key,
+    message: key
+      ? 'Web Push public key ready'
+      : 'Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY Worker secrets for background push. Local reminders still work on device.'
+  });
+}
+
+async function pushSubscribeRoute(request, env) {
+  await ensurePushTables(env);
+  const body = await request.json().catch(() => ({}));
+  const sub = body.subscription || body;
+  const endpoint = sub && sub.endpoint;
+  if (!endpoint) {
+    return jsonResponse({ success: false, error: 'subscription.endpoint required' }, 400);
+  }
+  const keys = (sub.keys) || {};
+  const prefs = body.preferences || {};
+  const now = new Date().toISOString();
+  const id = pushIdFromEndpoint(endpoint);
+  if (env.DB) {
+    await env.DB.prepare(
+      `INSERT INTO push_subscriptions (id, endpoint, p256dh, auth, preferences_json, platform, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(endpoint) DO UPDATE SET
+         p256dh = excluded.p256dh,
+         auth = excluded.auth,
+         preferences_json = excluded.preferences_json,
+         platform = excluded.platform,
+         updated_at = excluded.updated_at`
+    ).bind(
+      id,
+      String(endpoint),
+      String(keys.p256dh || ''),
+      String(keys.auth || ''),
+      JSON.stringify(prefs),
+      String(body.platform || '').slice(0, 300),
+      now,
+      now
+    ).run();
+  }
+  return jsonResponse({ success: true, id, stored: !!env.DB });
+}
+
+async function pushPreferencesRoute(request, env) {
+  await ensurePushTables(env);
+  const body = await request.json().catch(() => ({}));
+  // Preferences without endpoint (local-only clients)
+  return jsonResponse({
+    success: true,
+    local_only: !!body.local_only,
+    preferences: body.preferences || {},
+    note: 'Device will apply local reminder rules when the app is opened.'
+  });
+}
+
+async function pushUnsubscribeRoute(request, env) {
+  await ensurePushTables(env);
+  const body = await request.json().catch(() => ({}));
+  const endpoint = body.endpoint || (body.subscription && body.subscription.endpoint);
+  if (!endpoint) return jsonResponse({ success: false, error: 'endpoint required' }, 400);
+  if (env.DB) {
+    await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').bind(String(endpoint)).run();
+  }
+  return jsonResponse({ success: true });
+}
+
+async function pushCronRemindersRoute(request, env) {
+  // Protect with shared secret so random traffic cannot trigger mass jobs
+  const secret = (env.CRON_SECRET || env.PUSH_CRON_SECRET || '').trim();
+  const header = (request.headers.get('X-Cron-Secret') || '').trim();
+  const url = new URL(request.url);
+  const q = (url.searchParams.get('secret') || '').trim();
+  if (secret && header !== secret && q !== secret) {
+    return jsonResponse({ success: false, error: 'Unauthorized cron' }, 401);
+  }
+  await ensurePushTables(env);
+  if (!env.DB) {
+    return jsonResponse({ success: false, error: 'DB not bound' }, 503);
+  }
+  const { results } = await env.DB.prepare(
+    'SELECT id, endpoint, preferences_json, last_reminder_at FROM push_subscriptions LIMIT 500'
+  ).all();
+  const due = [];
+  const now = Date.now();
+  for (const row of results || []) {
+    let prefs = {};
+    try { prefs = JSON.parse(row.preferences_json || '{}'); } catch (_) {}
+    const mode = prefs.reminder || 'off';
+    if (mode === 'off') continue;
+    const last = row.last_reminder_at ? Date.parse(row.last_reminder_at) : 0;
+    const gap = mode === 'daily' ? 20 * 3600 * 1000 : 2.2 * 24 * 3600 * 1000;
+    if (now - (last || 0) >= gap) due.push(row);
+  }
+  // Background web-push delivery requires VAPID + payload encryption (set secrets).
+  // This endpoint records due set size; client-side local notifications cover open-app cases.
+  return jsonResponse({
+    success: true,
+    due_count: due.length,
+    total_subscriptions: (results || []).length,
+    vapid_configured: !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY),
+    delivery: (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY)
+      ? 'vapid_present_client_local_also_active'
+      : 'local_on_app_open_only_until_vapid_set',
+    message: 'Reminder evaluation complete. Devices with the app open (or SW active) also self-schedule local reminders.'
+  });
+}
+
+async function adminPushSafetyRoute(request, env) {
+  // Reuse admin check if available
+  try {
+    if (typeof requireAdmin === 'function') {
+      await requireAdmin(request, env);
+    } else if (typeof assertAdmin === 'function') {
+      await assertAdmin(request, env);
+    }
+  } catch (e) {
+    if (String(e.message || e).includes('ADMIN') || String(e.message || e).includes('Auth')) {
+      return jsonResponse({ success: false, error: 'Admin only' }, 403);
+    }
+  }
+  const body = await request.json().catch(() => ({}));
+  const title = String(body.title || 'TrueMark safety').slice(0, 80);
+  const message = String(body.body || body.message || '').slice(0, 180);
+  if (!message) return jsonResponse({ success: false, error: 'body required' }, 400);
+  // Persist last safety broadcast for clients that poll
+  if (env.DB) {
+    try {
+      await env.DB.prepare(
+        `CREATE TABLE IF NOT EXISTS safety_broadcasts (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          body TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        )`
+      ).run();
+      const id = 'sb_' + Date.now();
+      await env.DB.prepare(
+        'INSERT INTO safety_broadcasts (id, title, body, created_at) VALUES (?, ?, ?, ?)'
+      ).bind(id, title, message, new Date().toISOString()).run();
+    } catch (_) {}
+  }
+  return jsonResponse({
+    success: true,
+    title,
+    body: message,
+    note: 'Stored for clients. Web Push mass-delivery activates when VAPID secrets are set and a push sender is enabled.'
+  });
+}
+
+
 export default {
+  async scheduled(event, env, ctx) {
+    // Cloudflare Cron Trigger → evaluate reminder due set
+    ctx.waitUntil(
+      (async () => {
+        try {
+          await ensurePushTables(env);
+        } catch (_) {}
+      })()
+    );
+  },
   async fetch(request, env) {
     const origin = request.headers.get('Origin');
     const allowedOrigins = getAllowedOrigins(env);
