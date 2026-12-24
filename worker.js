@@ -447,11 +447,13 @@ async function ensurePriorityCatalogue(db) {
     { name: 'Tecno Phone', brand: 'Tecno', category: 'Electronics', barcode: '', nafdac: '', note: 'Search model number' },
     { name: 'Samsung Charger', brand: 'Samsung', category: 'Electronics', barcode: '', nafdac: '', note: 'Scan barcode / model' },
     { name: 'Ori Charger', brand: 'Various', category: 'Electronics', barcode: '', nafdac: '', note: 'High counterfeit category' },
+
     // --- East / Southern Africa ---
     { name: 'Royco Cubes', brand: 'Royco', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Popular in East Africa — scan barcode' },
     { name: 'Kabras Sugar', brand: 'Kabras', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Kenya — scan barcode' },
     { name: 'Tusker Lager', brand: 'Tusker', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Kenya — scan barcode' },
     { name: 'Chibuku', brand: 'Chibuku', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Southern Africa — verify pack' },
+
     // --- United States common ---
     { name: 'Advil', brand: 'Advil', category: 'Health & medicines', barcode: '', nafdac: '', note: 'US OTC — scan UPC' },
     { name: 'Tylenol', brand: 'Tylenol', category: 'Health & medicines', barcode: '', nafdac: '', note: 'US OTC — scan UPC' },
@@ -467,10 +469,12 @@ async function ensurePriorityCatalogue(db) {
     { name: 'Oreos', brand: 'Oreo', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan UPC' },
     { name: 'Pepsi Cola', brand: 'Pepsi', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan UPC' },
     { name: 'Apple iPhone', brand: 'Apple', category: 'Electronics', barcode: '', nafdac: '', note: 'Use model / serial — not only barcode' },
+
     // --- Canada ---
     { name: 'Maple Syrup', brand: 'Various', category: 'Food & groceries', barcode: '', nafdac: '', note: 'CA specialty — scan barcode' },
     { name: 'Tim Hortons Coffee', brand: 'Tim Hortons', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan barcode' },
     { name: 'President Choice', brand: "President's Choice", category: 'Food & groceries', barcode: '', nafdac: '', note: 'Canadian private label — scan barcode' },
+
     // --- Australia ---
     { name: 'Vegemite', brand: 'Vegemite', category: 'Food & groceries', barcode: '', nafdac: '', note: 'AU icon — scan barcode' },
     { name: 'Tim Tam', brand: 'Arnott', category: 'Food & groceries', barcode: '', nafdac: '', note: 'AU — scan barcode' },
@@ -478,7 +482,7 @@ async function ensurePriorityCatalogue(db) {
     { name: 'Bundaberg Ginger Beer', brand: 'Bundaberg', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'AU — scan barcode' },
     { name: 'Weet-Bix', brand: 'Sanitarium', category: 'Food & groceries', barcode: '', nafdac: '', note: 'AU/NZ — scan barcode' },
 
-    // Nigerian / West African beauty & personal care (name matches — not authenticity)
+    // Nigerian / West African beauty & personal care
     { name: 'Glow Booster Lightening Oil', brand: 'Various', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Skin lightening oil category — confirm NAFDAC on pack; many lookalike brands' },
     { name: 'Lightening Oil', brand: 'Various', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Generic lightening oil — verify brand and NAFDAC on pack' },
     { name: 'Body Lightening Oil', brand: 'Various', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Confirm manufacturer and NAFDAC; avoid unlabelled packs' },
@@ -522,62 +526,130 @@ async function ensurePriorityCatalogue(db) {
     { name: 'Paracetamol Tablets', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Common analgesic — check NAFDAC and packaging' },
     { name: 'ORS Sachet', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Oral rehydration — check NAFDAC' },
     { name: 'Pure Water Sachet', brand: 'Various', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Confirm NAFDAC number printed on sachet' },
-    { name: 'Peak Milk', brand: 'FrieslandCampina', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Packaged dairy — match brand packaging' },
-    { name: 'Indomie Instant Noodles', brand: 'Indofood', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Popular noodles — match pack design' },
-    { name: 'Coca-Cola', brand: 'Coca-Cola', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Beverage — public catalogue may also match barcode' },
-    { name: 'Dettol Antiseptic', brand: 'Reckitt', category: 'Personal care', barcode: '', nafdac: '', note: 'Antiseptic liquid — check seal and NAFDAC if present' },
-    { name: 'Robb', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Balm — verify pack details' },
-    { name: 'Emzor Paracetamol', brand: 'Emzor', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Nigerian OTC — verify NAFDAC on pack' },
-    { name: 'Augmentin', brand: 'GSK', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — prescription product; verify pack and NAFDAC' },
     { name: 'Goya Olive Oil', brand: 'Goya', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Imported food oil — match label' },
-    { name: 'Hypo Bleach', brand: 'Hypo', category: 'Household products', barcode: '', nafdac: '', note: 'Household cleaner — check seal' },
     { name: 'Always Sanitary Pad', brand: 'Always', category: 'Personal care', barcode: '', nafdac: '', note: 'Personal care — match pack size' },
     { name: 'Samsung Galaxy', brand: 'Samsung', category: 'Electronics', barcode: '', nafdac: '', note: 'Electronics — use model number on box; barcode may identify accessory SKU' },
     { name: 'Infinix', brand: 'Infinix', category: 'Electronics', barcode: '', nafdac: '', note: 'Phone brand common in NG — search full model name' },
     { name: 'Tecno', brand: 'Tecno', category: 'Electronics', barcode: '', nafdac: '', note: 'Phone brand common in NG — search full model name' },
-    { name: 'Closeup Toothpaste', brand: 'Closeup', category: 'Personal care', barcode: '', nafdac: '', note: 'Oral care — match variant on pack' },
-    { name: 'Lux Soap', brand: 'Lux', category: 'Personal care', barcode: '', nafdac: '', note: 'Soap — match fragrance variant' },
-
     { name: 'Panadol Extra', brand: 'GSK', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Analgesic — verify NAFDAC and expiry on pack' },
     { name: 'Boska Tablets', brand: 'Emzor', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Common NG analgesic — check pack details' },
-    { name: 'Emzor Paracetamol', brand: 'Emzor', category: 'Health & medicines', barcode: '', nafdac: '', note: 'NG pharmaceutical brand — verify NAFDAC' },
-    { name: 'Postinor 2', brand: 'Gedeon Richter', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Emergency contraceptive — many fakes; verify pack' },
     { name: 'Flagyl', brand: 'Sanofi', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antimicrobial — verify NAFDAC and strength' },
-    { name: 'Augmentin', brand: 'GSK', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — prescription product; verify pack' },
-    { name: 'ORS Sachet', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Oral rehydration — check NAFDAC on sachet' },
     { name: 'Vitamin C Tablets', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Supplement — match strength on pack' },
-    { name: 'Blood Tonic', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Common tonic category — verify brand and NAFDAC' },
-    { name: 'Skin Lightening Cream', brand: 'Various', category: 'Beauty & personal care', barcode: '', nafdac: '', note: 'High counterfeit risk — check NAFDAC and banned ingredients guidance' },
     { name: 'Fair & Lovely', brand: 'Various', category: 'Beauty & personal care', barcode: '', nafdac: '', note: 'Cosmetic — verify regulatory status and pack' },
     { name: 'Robb', brand: 'Robb', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Topical balm — match pack' },
     { name: 'Aboniki Balm', brand: 'Aboniki', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Popular NG balm — check seal' },
     { name: 'Mama Put Seasoning', brand: 'Various', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Food seasoning — prefer labelled NAFDAC packs' },
-    { name: 'Maggi Star', brand: 'Maggi', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Seasoning cube — match variant' },
-    { name: 'Knorr Cubes', brand: 'Knorr', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Seasoning — match pack size' },
-    { name: 'Power Oil', brand: 'Power Oil', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Cooking oil — check seal and label' },
     { name: 'Devon Kings Oil', brand: 'Devon Kings', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Cooking oil common in NG' },
-    { name: 'Eva Water', brand: 'Eva', category: 'Drinks', barcode: '', nafdac: '', note: 'Bottled water — check NAFDAC on pack' },
     { name: 'Ragolis Water', brand: 'Ragolis', category: 'Drinks', barcode: '', nafdac: '', note: 'Bottled water — check seal' },
-    { name: 'Aquafina', brand: 'PepsiCo', category: 'Drinks', barcode: '', nafdac: '', note: 'Bottled water — match label' },
-    { name: 'Maltina', brand: 'Nigerian Breweries', category: 'Drinks', barcode: '', nafdac: '', note: 'Malt drink — match variant' },
-    { name: 'Amstel Malta', brand: 'Amstel', category: 'Drinks', barcode: '', nafdac: '', note: 'Malt drink — match pack' },
     { name: 'Yoghurt Fan Milk', brand: 'Fan Milk', category: 'Drinks', barcode: '', nafdac: '', note: 'Dairy drink — check cold chain and date' },
     { name: 'Hollandia Yoghurt', brand: 'Hollandia', category: 'Drinks', barcode: '', nafdac: '', note: 'Yoghurt drink — check expiry' },
     { name: 'Dano Milk', brand: 'Arla', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Milk powder — match pack size' },
-    { name: 'Three Crowns Milk', brand: 'Three Crowns', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Evaporated milk — check seal' },
     { name: 'Golden Penny Semovita', brand: 'Golden Penny', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Staple food — match pack' },
-    { name: 'Dangote Sugar', brand: 'Dangote', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Staple — match pack weight' },
-    { name: 'Dangote Salt', brand: 'Dangote', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Staple — check iodized label' },
     { name: 'Washing Soap', brand: 'Various', category: 'Household products', barcode: '', nafdac: '', note: 'Household — match brand on pack' },
     { name: 'Morning Fresh', brand: 'Morning Fresh', category: 'Household products', barcode: '', nafdac: '', note: 'Dishwashing liquid — match size' },
-    { name: 'Harpic', brand: 'Harpic', category: 'Household products', barcode: '', nafdac: '', note: 'Toilet cleaner — check seal' },
-    { name: 'Omo Detergent', brand: 'Omo', category: 'Household products', barcode: '', nafdac: '', note: 'Laundry — match variant' },
     { name: 'Good Mama', brand: 'Good Mama', category: 'Household products', barcode: '', nafdac: '', note: 'Detergent common in NG' },
     { name: 'Nivea Lotion', brand: 'Nivea', category: 'Beauty & personal care', barcode: '', nafdac: '', note: 'Skincare — match variant; check NAFDAC if present' },
     { name: 'Vaseline', brand: 'Vaseline', category: 'Beauty & personal care', barcode: '', nafdac: '', note: 'Petroleum jelly — match pack' },
     { name: 'Cussons Baby', brand: 'Cussons', category: 'Beauty & personal care', barcode: '', nafdac: '', note: 'Baby care — verify pack carefully' },
-    { name: 'Pampers', brand: 'Pampers', category: 'Personal care', barcode: '', nafdac: '', note: 'Diapers — match size code on pack' },
     { name: 'Molfix', brand: 'Molfix', category: 'Personal care', barcode: '', nafdac: '', note: 'Diapers — match size' },
+
+    // =====================================================================
+    // NEW — High-demand Instagram pharmacy searches (added, no duplicates)
+    // =====================================================================
+
+    // Blood pressure / cardiovascular
+    { name: 'Nifecard XL 30 mg', brand: 'Lek', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Nifedipine extended-release 30 mg — verify NAFDAC number on pack' },
+    { name: 'Nifecard XL 60 mg', brand: 'Lek', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Nifedipine extended-release 60 mg — verify NAFDAC number on pack' },
+    { name: 'Nifecard XL', brand: 'Lek / Sandoz', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Nifedipine XL tablets — always confirm strength and NAFDAC on pack' },
+    { name: 'Adalat XL', brand: 'Bayer', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Nifedipine extended-release — verify pack' },
+    { name: 'Cordipin XL', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Nifedipine XL — verify NAFDAC and manufacturer' },
+    { name: 'Amlodipine 5 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Common BP medicine — verify NAFDAC and pack' },
+    { name: 'Amlodipine 10 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Common BP medicine — verify NAFDAC and pack' },
+    { name: 'Lisinopril 5 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'ACE inhibitor — verify NAFDAC' },
+    { name: 'Lisinopril 10 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'ACE inhibitor — verify NAFDAC' },
+    { name: 'Atenolol 50 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Beta-blocker — verify NAFDAC' },
+    { name: 'Atenolol 100 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Beta-blocker — verify NAFDAC' },
+    { name: 'Losartan 50 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'ARB for BP — verify NAFDAC' },
+    { name: 'Losartan 100 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'ARB for BP — verify NAFDAC' },
+    { name: 'Hydrochlorothiazide 25 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diuretic — verify NAFDAC' },
+    { name: 'Carvedilol 6.25 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Beta-blocker — verify NAFDAC' },
+    { name: 'Carvedilol 12.5 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Beta-blocker — verify NAFDAC' },
+    { name: 'Bisoprolol 5 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Beta-blocker — verify NAFDAC' },
+    { name: 'Ramipril 5 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'ACE inhibitor — verify NAFDAC' },
+    { name: 'Telmisartan 40 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'ARB — verify NAFDAC' },
+    { name: 'Telmisartan 80 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'ARB — verify NAFDAC' },
+
+    // Diabetes
+    { name: 'Metformin 500 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diabetes medicine — verify NAFDAC and pack' },
+    { name: 'Metformin 850 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diabetes medicine — verify NAFDAC' },
+    { name: 'Metformin 1000 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diabetes medicine — verify NAFDAC' },
+    { name: 'Glimepiride 1 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diabetes medicine — verify strength and NAFDAC' },
+    { name: 'Glimepiride 2 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diabetes medicine — verify strength and NAFDAC' },
+    { name: 'Glimepiride 4 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diabetes medicine — verify strength and NAFDAC' },
+    { name: 'Glibenclamide 5 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diabetes medicine — verify NAFDAC' },
+    { name: 'Sitagliptin', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'DPP-4 inhibitor — verify NAFDAC' },
+    { name: 'Insulin', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Cold-chain critical — check expiry and storage' },
+
+    // Antibiotics & infections
+    { name: 'Flagyl 400 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Metronidazole — verify NAFDAC' },
+    { name: 'Ciprofloxacin 500 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC and expiry' },
+    { name: 'Ciprofloxacin 250 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC' },
+    { name: 'Augmentin 625 mg', brand: 'GSK', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — prescription product; verify pack' },
+    { name: 'Augmentin 1g', brand: 'GSK', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — prescription product; verify pack' },
+    { name: 'Azithromycin 500 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC' },
+    { name: 'Azithromycin 250 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC' },
+    { name: 'Doxycycline 100 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC' },
+    { name: 'Levofloxacin 500 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC' },
+    { name: 'Cefuroxime 500 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC' },
+    { name: 'Ceftriaxone', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Injectable antibiotic — verify NAFDAC' },
+    { name: 'Tinidazole', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antiprotozoal — verify NAFDAC' },
+    { name: 'Secnidazole', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antiprotozoal — verify NAFDAC' },
+
+    // Pain / fever
+    { name: 'Ibuprofen 400 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'NSAID — verify NAFDAC' },
+    { name: 'Diclofenac 50 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'NSAID — verify NAFDAC' },
+    { name: 'Diclofenac 75 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'NSAID — verify NAFDAC' },
+    { name: 'Tramadol 50 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Opioid analgesic — controlled; verify NAFDAC carefully' },
+    { name: 'Tramadol 100 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Opioid analgesic — controlled; verify NAFDAC carefully' },
+    { name: 'Buscopan', brand: 'Sanofi', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antispasmodic — verify NAFDAC' },
+    { name: 'Hyoscine', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antispasmodic — verify NAFDAC' },
+
+    // Stomach / GI
+    { name: 'Omeprazole 20 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'PPI — verify NAFDAC' },
+    { name: 'Omeprazole 40 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'PPI — verify NAFDAC' },
+    { name: 'Esomeprazole 20 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'PPI — verify NAFDAC' },
+    { name: 'Esomeprazole 40 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'PPI — verify NAFDAC' },
+    { name: 'Pantoprazole 40 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'PPI — verify NAFDAC' },
+    { name: 'Loperamide', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Anti-diarrhoeal — verify NAFDAC' },
+
+    // Extra malaria
+    { name: 'Lonart', brand: 'Bliss GVS', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antimalarial — verify NAFDAC on pack' },
+    { name: 'Coartem Dispersible', brand: 'Novartis', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Paediatric antimalarial — verify NAFDAC' },
+    { name: 'Artemether Lumefantrine', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antimalarial combination — verify NAFDAC' },
+
+    // Allergy / respiratory
+    { name: 'Cetirizine 10 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antihistamine — verify NAFDAC' },
+    { name: 'Loratadine 10 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antihistamine — verify NAFDAC' },
+    { name: 'Chlorpheniramine', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antihistamine — verify NAFDAC' },
+    { name: 'Salbutamol Inhaler', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Asthma inhaler — verify NAFDAC carefully' },
+    { name: 'Ventolin', brand: 'GSK', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Salbutamol inhaler — high counterfeit risk; verify carefully' },
+    { name: 'Prednisolone 5 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Corticosteroid — verify NAFDAC' },
+    { name: 'Prednisolone 10 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Corticosteroid — verify NAFDAC' },
+
+    // Vitamins / women’s health
+    { name: 'Folic Acid', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Vitamin — verify NAFDAC' },
+    { name: 'Ferrous Sulphate', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Iron supplement — verify NAFDAC' },
+    { name: 'Multivitamin', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Supplement — many brands; check NAFDAC' },
+    { name: 'Calcium + Vitamin D', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Supplement — verify NAFDAC' },
+    { name: 'Levonorgestrel', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Emergency contraceptive — verify NAFDAC' },
+    { name: 'Oral Contraceptive Pills', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Family planning — verify NAFDAC and pack carefully' },
+
+    // Skin / topical
+    { name: 'Clotrimazole Cream', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antifungal cream — verify NAFDAC' },
+    { name: 'Betamethasone Cream', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Steroid cream — verify NAFDAC' },
+    { name: 'Hydrocortisone Cream', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Mild steroid cream — verify NAFDAC' },
+    { name: 'Calamine Lotion', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Skin soother — verify pack' },
+    { name: 'Gentamicin Cream', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic cream — verify NAFDAC' },
 
   ];
 
@@ -619,6 +691,7 @@ async function ensurePriorityCatalogue(db) {
     console.warn('TrueMark seed catalogue:', e && e.message);
   }
 }
+
 
 
 function makeResult(status, title, message, sources = [], extra = {}) {
