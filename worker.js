@@ -882,7 +882,7 @@ async function searchProducts(db, query, limit = 15) {
   // Score and rank — drop weak fuzzy noise
   const scored = rows
     .map((p) => ({ p, score: scoreProductMatch(p, term, tokens) }))
-    .filter((x) => x.score >= 20)
+    .filter((x) => x.score >= 12)
     .sort((a, b) => b.score - a.score);
 
   return scored.slice(0, limit).map((x) => ({
