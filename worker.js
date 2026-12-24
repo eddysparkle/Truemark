@@ -1682,8 +1682,26 @@ async function searchProductsRoute(url, env) {
     const image_url = await resolveProductImageUrl(db, env, p.id, p.image_url);
     resolved.push({ ...p, image_url });
   }
-  return jsonResponse({ success: true, products: resolved });
-}
+
+  const isMedicineQuery = /(nifecard|nifedipine|amlodipine|lisinopril|metformin|tablet|capsule|medicine|drug|bp|blood pressure|flagyl|augmentin|omeprazole)/i.test(query);
+
+  return jsonResponse({
+    success: true,
+    products: resolved,
+    query: query,
+    is_medicine_query: isMedicineQuery,
+    guidance: resolved.length === 0 ? {
+      title: 'No exact catalogue match yet',
+      message: 'TrueMark has not indexed this exact product yet. This does not mean it is fake.',
+      actions: [
+        { label: 'Search NAFDAC Greenbook', url: 'https://greenbook.nafdac.gov.ng/' },
+        { label: 'Verify on NAPAMS', url: 'https://registration.nafdac.gov.ng/' },
+        { label: 'Photograph the label', action: 'label' },
+        { label: 'Report this product', action: 'report' }
+      ]
+    } : null
+  });
+
 
 async function productDetailsRoute(productId, env) {
   const db = requireDatabase(env);
