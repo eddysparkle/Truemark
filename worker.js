@@ -807,8 +807,11 @@ function scoreProductMatch(product, term, tokens) {
   // Prefer manufacturer_registered / priority seeds slightly for NG relevance
   if (product.confidence === 'priority_seed') score += 5;
   if (product.confidence === 'manufacturer_registered') score += 8;
-  if (/medicine|health|pharma|drug/i.test(cat) && /lonart|coartem|minoxidil|tablet|capsule/i.test(term)) {
-    score += 6;
+
+  // Extra boost for blood-pressure / common Nigerian medicines
+  if (/medicine|health|pharma|drug/i.test(cat) &&
+      /nifecard|nifedipine|amlodipine|lisinopril|atenolol|metformin|lonart|coartem|minoxidil|tablet|capsule|xl|flagyl|augmentin|omeprazole/i.test(term)) {
+    score += 12;
   }
   return score;
 }
