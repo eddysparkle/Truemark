@@ -680,8 +680,8 @@
     var isVerified = !!(options.authVerified);
     var badgeTitle = isVerified ? "TRUE MARK VERIFIED" : "TRUE MARK IDENTIFIED";
     var badgeSub = isVerified
-      ? "Manufacturer-backed unit check passed. Still compare the physical pack."
-      : "Product found in TrueMark catalogue. This identifies the product type — not a guarantee this physical pack is genuine.";
+      ? "Manufacturer-backed unit check passed."
+      : "";
     var badgeColor = isVerified ? "#16a34a" : "#0d9488";
 
     var originText = countries || "See pack / manufacturer";
@@ -698,7 +698,9 @@
             '<span style="color:#fff;font-size:32px;line-height:1;">✓</span>' +
           '</div>' +
           '<div style="font-weight:800;letter-spacing:.04em;color:' + badgeColor + ';font-size:15px;">' + badgeTitle + '</div>' +
-          '<p style="margin:8px 12px 0;font-size:13px;color:#475569;line-height:1.4;">' + escapeHTML(badgeSub) + '</p>' +
+          (badgeSub
+            ? '<p style="margin:8px 12px 0;font-size:13px;color:#475569;line-height:1.4;">' + escapeHTML(badgeSub) + '</p>'
+            : '') +
         '</div>' +
 
         statusRibbonHtml(ribbonPayload) +
@@ -759,11 +761,9 @@
             "</p></div>"
           : "") +
 
-        '<p class="tm-honest-line" style="margin:0 16px 12px;font-size:12px;color:#64748b;">' +
-          (isVerified
-            ? "Unit authentication path succeeded. Always compare batch, expiry and print quality on the physical pack."
-            : "Catalogue match identifies the product type. It does not authenticate this physical pack.") +
-        '</p>' +
+        (isVerified
+          ? '<p class="tm-honest-line" style="margin:0 16px 12px;font-size:12px;color:#64748b;">Unit authentication path succeeded.</p>'
+          : '') +
 
         '<div class="tm-link-row" style="padding:0 16px 8px;display:flex;flex-wrap:wrap;gap:10px;">' +
           '<a href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAPAMS</a>' +
