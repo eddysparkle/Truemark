@@ -691,50 +691,67 @@
     if (!scanResult) return;
     openScanner();
     scanResult.hidden = false;
+
+    const q = escapeHTML(String(query || "this product"));
+
     scanResult.innerHTML =
       statusRibbonHtml("missing") +
-      '<div class="tm-notfound">' +
-      "<h3>No strong catalogue match yet</h3>" +
-      "<p><strong>You searched:</strong> " +
-      escapeHTML(String(query || "")) +
-      "</p>" +
-      '<p class="auth-card-lead">' +
-      escapeHTML(
-        message ||
-          "Not found in connected catalogues yet. This does not mean the product is fake, unsafe, or unregistered."
-      ) +
-      "</p>" +
-      '<p class="tm-next-title">Best next steps for international & local products</p>' +
-      '<ul class="tm-intel-list">' +
-      "<li><strong>Scan the barcode</strong> — strongest match for global products</li>" +
-      "<li><strong>Photograph the label</strong> — extracts name, brand, NAFDAC</li>" +
-      "<li>Search the <strong>brand only</strong> (e.g. Maille, Nivea, Samsung)</li>" +
-      "</ul>" +
-      (typeof nextStepActionsHtml === "function" ? nextStepActionsHtml({}) : "") +
-      '<div class="tm-try-chips"><p class="tm-next-title">Try a common search</p>' +
-      ["Lonart", "Nixoderm", "Minoxidil", "Dettol", "Indomie", "Peak milk"]
-        .map(function (t) {
-          return (
-            '<button type="button" class="tm-chip" data-tm-try="' +
-            escapeHTML(t) +
-            '">' +
-            escapeHTML(t) +
-            "</button>"
-          );
-        })
-        .join("") +
-      "</div>" +
-      '<button id="scanAgain" class="scan-again-button" type="button">Close</button>' +
+      '<div class="tm-result-card tm-result-card--low tm-notfound">' +
+        '<div class="tm-result-body">' +
+          '<h3>No exact match for “' + q + '”</h3>' +
+          '<p class="tm-result-lead">TrueMark has not indexed this exact name yet. Missing from our catalogue is <strong>not</strong> proof the product is fake.</p>' +
+
+          '<div class="tm-action-stack" style="display:flex;flex-direction:column;gap:10px;margin:16px 0;">' +
+            '<a class="tm-primary-btn" href="https://greenbook.nafdac.gov.ng/" target="_blank" rel="noopener" style="display:block;text-align:center;padding:12px;background:#0d6efd;color:#fff;border-radius:8px;text-decoration:none;font-weight:600;">Search NAFDAC Greenbook →</a>' +
+            '<a class="tm-secondary-btn" href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener" style="display:block;text-align:center;padding:12px;background:#f8f9fa;color:#212529;border:1px solid #dee2e6;border-radius:8px;text-decoration:none;font-weight:500;">Open NAPAMS Verify →</a>' +
+            '<button type="button" class="tm-secondary-btn" data-tm-action="label" style="padding:12px;border-radius:8px;border:1px solid #dee2e6;background:#fff;cursor:pointer;">Photograph the label</button>' +
+            '<button type="button" class="tm-ghost-btn" data-tm-action="report" style="padding:10px;border:none;background:transparent;color:#6c757d;cursor:pointer;">Report this product (helps us grow)</button>' +
+          '</div>' +
+
+          '<div class="tm-tips-box" style="background:#f8f9fa;padding:14px;border-radius:8px;margin-top:12px;">' +
+            '<p style="margin:0 0 8px;"><strong>What to do with the pack in your hand:</strong></p>' +
+            '<ul style="margin:0;padding-left:18px;">' +
+              '<li>Find the short NAFDAC Reg. No. (not the long barcode)</li>' +
+              '<li>Check manufacturer name, strength, and expiry date</li>' +
+              '<li>Compare packaging quality and printing</li>' +
+            '</ul>' +
+          '</div>' +
+
+          (typeof nextStepActionsHtml === "function" ? nextStepActionsHtml({ hideLabel: true }) : "") +
+
+          '<div class="tm-try-chips" style="margin-top:16px;">' +
+            '<p class="tm-next-title">Try a common search</p>' +
+            ["Lonart", "Nifecard XL", "Nixoderm", "Minoxidil", "Dettol", "Indomie", "Peak milk"]
+              .map(function (t) {
+                return (
+                  '<button type="button" class="tm-chip" data-tm-try="' +
+                  escapeHTML(t) +
+                  '">' +
+                  escapeHTML(t) +
+                  "</button>"
+                );
+              })
+              .join("") +
+          "</div>" +
+
+          '<button id="scanAgain" class="scan-again-button" type="button">Close</button>' +
+        "</div>" +
       "</div>";
+
     addScanAgainButton();
-    if (typeof bindNextStepActions === "function") bindNextStepActions(scanResult);
+
+    if (typeof bindNextStepActions === "function") {
+      bindNextStepActions(scanResult);
+    }
+
     scanResult.querySelectorAll("[data-tm-try]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         const t = btn.getAttribute("data-tm-try");
         if ($("productSearch")) $("productSearch").value = t;
-        searchByName(t);
+        if (typeof searchByName === "function") searchByName(t);
       });
     });
+
     saveScan(query, "No catalogue match found", "Search");
   }
 
