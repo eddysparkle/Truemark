@@ -1701,7 +1701,7 @@ async function searchProductsRoute(url, env) {
       ]
     } : null
   });
-
+}
 
 async function productDetailsRoute(productId, env) {
   const db = requireDatabase(env);
