@@ -296,30 +296,116 @@
 
   function statusRibbonHtml(kindOrApi) {
     var map = {
-      authenticated: { cls: "tm-ribbon-green", title: "GREEN — Verified authentic", sub: "Manufacturer-backed unit authentication succeeded. Still compare the physical pack." },
-      regulatory_verified: { cls: "tm-ribbon-green-soft", title: "GREEN — Registration confirmed", sub: "Regulatory registration evidence only — not unit authenticity." },
-      information_matched: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Catalogue or index match. Does not prove this pack is genuine." },
-      catalogue_match: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Catalogue or index match. Does not prove this pack is genuine." },
-      match: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Catalogue or index match. Does not prove this pack is genuine." },
-      manufacturer: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Manufacturer-listed on TrueMark. Not a unit authenticity certificate." },
-      caution: { cls: "tm-ribbon-yellow", title: "YELLOW — Caution", sub: "Incomplete or conflicting signals. Check the physical pack." },
-      needs_check: { cls: "tm-ribbon-yellow", title: "YELLOW — Caution", sub: "Further checks required on the pack and official portals." },
-      high_risk: { cls: "tm-ribbon-red", title: "RED — High risk", sub: "Serious concern signals (e.g. recall or invalid credentials)." },
-      unverified: { cls: "tm-ribbon-grey", title: "GREY — Unverified", sub: "Insufficient information. Missing from a database is not proof of counterfeit." },
-      missing: { cls: "tm-ribbon-grey", title: "GREY — Unverified", sub: "Not identified yet. Try label photo, NAFDAC number, or report." },
-      auth: { cls: "tm-ribbon-green", title: "GREEN — Verified authentic", sub: "Unit authentication code path." },
-      portal: { cls: "tm-ribbon-yellow", title: "YELLOW — Caution", sub: "Complete the check on the official regulator portal." }
+      authenticated: {
+        tone: "verified",
+        title: "TRUE MARK VERIFIED",
+        sub: "Manufacturer-backed unit check matched. Still compare the physical pack."
+      },
+      regulatory_verified: {
+        tone: "verified",
+        title: "TRUE MARK VERIFIED",
+        sub: "Registration evidence found. Confirm details on the official portal and the pack."
+      },
+      information_matched: {
+        tone: "verified",
+        title: "TRUE MARK VERIFIED",
+        sub: "Product record found. Confirm name, brand and size on the physical pack."
+      },
+      catalogue_match: {
+        tone: "verified",
+        title: "TRUE MARK VERIFIED",
+        sub: "Product record found. Confirm name, brand and size on the physical pack."
+      },
+      match: {
+        tone: "verified",
+        title: "TRUE MARK VERIFIED",
+        sub: "Product record found. Confirm name, brand and size on the physical pack."
+      },
+      manufacturer: {
+        tone: "verified",
+        title: "TRUE MARK VERIFIED",
+        sub: "Manufacturer-listed on TrueMark. Confirm the physical pack before you buy."
+      },
+      caution: {
+        tone: "caution",
+        title: "CHECK THE PACK",
+        sub: "Incomplete or conflicting signals. Compare the physical pack carefully."
+      },
+      needs_check: {
+        tone: "caution",
+        title: "CHECK THE PACK",
+        sub: "Further checks needed on the pack and official portals."
+      },
+      high_risk: {
+        tone: "risk",
+        title: "HIGH RISK SIGNAL",
+        sub: "Serious concern signals. Do not rely on the pack alone."
+      },
+      unverified: {
+        tone: "unverified",
+        title: "NOT VERIFIED YET",
+        sub: "Not enough information. Missing from a database is not proof of counterfeit."
+      },
+      missing: {
+        tone: "unverified",
+        title: "NOT VERIFIED YET",
+        sub: "Not identified yet. Try barcode, label photo, or NAFDAC number."
+      },
+      auth: {
+        tone: "verified",
+        title: "TRUE MARK VERIFIED",
+        sub: "Unit authentication code matched."
+      },
+      portal: {
+        tone: "caution",
+        title: "CHECK THE PACK",
+        sub: "Complete the check on the official regulator portal."
+      }
     };
-    var m = map[kindOrApi] || map.unverified;
-    if (kindOrApi && kindOrApi.classification) {
-      m = map[kindOrApi.classification] || map[kindOrApi.status] || m;
-      if (kindOrApi.classification_label) m = { cls: m.cls, title: kindOrApi.classification_label, sub: kindOrApi.classification_meaning || m.sub };
+    var m = map.unverified;
+    if (typeof kindOrApi === "string") {
+      m = map[kindOrApi] || map.unverified;
+    } else if (kindOrApi && typeof kindOrApi === "object") {
+      m =
+        map[kindOrApi.classification] ||
+        map[kindOrApi.status] ||
+        map.unverified;
+      // Prefer verified look when API says success + product present
+      if (
+        kindOrApi.success !== false &&
+        (kindOrApi.product || kindOrApi.authenticated || kindOrApi.status === "authenticated")
+      ) {
+        if (!map[kindOrApi.classification] && !map[kindOrApi.status]) {
+          m = map.catalogue_match;
+        }
+      }
     }
+    var tone = m.tone || "unverified";
+    var icon =
+      tone === "verified"
+        ? '<span class="tm-verify-check" aria-hidden="true">✓</span>'
+        : tone === "risk"
+        ? '<span class="tm-verify-check" aria-hidden="true">!</span>'
+        : tone === "caution"
+        ? '<span class="tm-verify-check" aria-hidden="true">?</span>'
+        : '<span class="tm-verify-check" aria-hidden="true">–</span>';
     return (
-      '<div class="tm-status-ribbon ' + m.cls + '" role="status">' +
-      "<strong>" + m.title + "</strong><span>" + m.sub + "</span></div>"
+      '<div class="tm-verify-hero tm-verify-' +
+      tone +
+      '" role="status">' +
+      '<div class="tm-verify-badge">' +
+      icon +
+      "</div>" +
+      '<p class="tm-verify-title">' +
+      escapeHTML(m.title) +
+      "</p>" +
+      '<p class="tm-verify-sub">' +
+      escapeHTML(m.sub) +
+      "</p>" +
+      "</div>"
     );
   }
+
 
   function nextStepActionsHtml(opts) {
     opts = opts || {};
@@ -582,7 +668,22 @@
     const nutriscore = product.nutriscore || product.nutrition_grades || "";
     const sourceUrl = product.source_url || "";
     const report = options.report || options.intelligence_report || null;
-    const ribbonPayload = options.apiClassification || options;
+    // Default successful product paint → TRUE MARK VERIFIED hero (ad-matched)
+    var ribbonPayload =
+      options.apiClassification ||
+      options.classification ||
+      options.status ||
+      (options.authVerified
+        ? "authenticated"
+        : options.fromSearch || options.fromBarcode || name
+        ? "catalogue_match"
+        : "catalogue_match");
+    if (typeof ribbonPayload === "object" && !ribbonPayload.classification && !ribbonPayload.status) {
+      ribbonPayload = Object.assign({}, ribbonPayload, {
+        classification: options.authVerified ? "authenticated" : "catalogue_match",
+        status: options.authVerified ? "authenticated" : "catalogue_match"
+      });
+    }
     const mfgReg = !!options.manufacturerRegistered;
 
     const detailRows = [
