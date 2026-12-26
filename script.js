@@ -457,7 +457,7 @@
       '<div class="tm-result-actions">' +
       '<button type="button" class="tm-act-btn tm-act-primary share-result-btn">Share result</button>' +
       '<button type="button" class="tm-act-btn tm-act-wa whatsapp-share-btn">WhatsApp</button>' +
-      '<button type="button" class="tm-act-btn tm-act-ghost save-watch-btn">Save</button>' +
+      '<button type="button" class="tm-act-btn tm-act-ghost save-watch-btn">Save product</button>' +
       "</div>"
     );
   }
@@ -1584,27 +1584,51 @@
   function linesFromResultBox() {
     const box = $("scanResult") || $("authCodeResult");
     const lines = [];
-    if (box) {
-      box.querySelectorAll(".product-details p, .auth-card-lead, .auth-code-result p").forEach(function (p) {
-        const t = (p.textContent || "").trim();
-        if (t) lines.push(t);
-      });
-    }
-    return lines.slice(0, 8);
+    if (!box) return lines;
+    var h = box.querySelector(".tm-product-identity h3, h3");
+    if (h && (h.textContent || "").trim()) lines.push((h.textContent || "").trim());
+    var brand = box.querySelector(".tm-card-brand");
+    if (brand && (brand.textContent || "").trim()) lines.push((brand.textContent || "").trim());
+    box.querySelectorAll(".tm-spec").forEach(function (row) {
+      var k = row.querySelector(".tm-spec-k");
+      var v = row.querySelector(".tm-spec-v");
+      if (k && v) {
+        var line = ((k.textContent || "").trim() + ": " + (v.textContent || "").trim()).trim();
+        if (line.length > 2) lines.push(line);
+      }
+    });
+    // Legacy fallback
+    box.querySelectorAll(".product-details p, .auth-card-lead, .auth-code-result p").forEach(function (p) {
+      const t = (p.textContent || "").trim();
+      if (t) lines.push(t);
+    });
+    return lines.slice(0, 10);
   }
 
   function nameFromResultBox() {
     const box = $("scanResult");
-    if (!box) return "";
+    if (!box) return { name: "", brand: "", barcode: "" };
     let name = "";
     let brand = "";
     let barcode = "";
+    var h = box.querySelector(".tm-product-identity h3, .tm-result-card h3, h3");
+    if (h) name = (h.textContent || "").trim();
+    var bEl = box.querySelector(".tm-card-brand");
+    if (bEl) brand = (bEl.textContent || "").trim();
+    box.querySelectorAll(".tm-spec").forEach(function (row) {
+      var k = ((row.querySelector(".tm-spec-k") || {}).textContent || "").trim().toLowerCase();
+      var v = ((row.querySelector(".tm-spec-v") || {}).textContent || "").trim();
+      if (k === "barcode" && v) barcode = v;
+      if (k === "brand" && v && !brand) brand = v;
+    });
+    // Legacy fallback
     box.querySelectorAll(".product-details p").forEach(function (p) {
       const t = (p.textContent || "").trim();
-      if (/^Product:/i.test(t)) name = t.replace(/^Product:\s*/i, "");
-      if (/^Brand:/i.test(t)) brand = t.replace(/^Brand:\s*/i, "");
-      if (/^Barcode:/i.test(t)) barcode = t.replace(/^Barcode:\s*/i, "");
+      if (/^Product:/i.test(t) && !name) name = t.replace(/^Product:\s*/i, "");
+      if (/^Brand:/i.test(t) && !brand) brand = t.replace(/^Brand:\s*/i, "");
+      if (/^Barcode:/i.test(t) && !barcode) barcode = t.replace(/^Barcode:\s*/i, "");
     });
+    if (!name) name = "Saved product";
     return { name: name, brand: brand, barcode: barcode };
   }
 
@@ -2199,7 +2223,22 @@
       }
       if (t.closest(".save-watch-btn")) {
         ev.preventDefault();
-        addToWatchlist(nameFromResultBox());
+        ev.stopPropagation();
+        var entry = nameFromResultBox();
+        if (!entry || !entry.name) {
+          var h3 = $("scanResult") && $("scanResult").querySelector("h3");
+          entry = {
+            name: (h3 && h3.textContent) || "Product",
+            brand: "",
+            barcode: ""
+          };
+        }
+        addToWatchlist(entry);
+        var btn = t.closest(".save-watch-btn");
+        if (btn) {
+          btn.textContent = "Saved";
+          btn.classList.add("is-saved");
+        }
         return;
       }
       const searchBtn = t.closest("[data-watch-search]");
