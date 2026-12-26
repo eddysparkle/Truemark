@@ -5483,34 +5483,47 @@ body.notif-sheet-open {
 
 /* Action row */
 .tm-result-actions {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr 0.8fr;
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   margin: 18px 16px 0;
 }
 .tm-act-btn {
   appearance: none;
   border: none;
   border-radius: 14px;
-  padding: 12px 10px;
-  font-size: 0.82rem;
+  padding: 13px 14px;
+  font-size: 0.88rem;
   font-weight: 750;
   cursor: pointer;
   font-family: inherit;
+  flex: 1 1 auto;
+  min-width: 100px;
+  text-align: center;
+  white-space: nowrap;
+  line-height: 1.2;
 }
 .tm-act-primary {
   background: #087a50;
   color: #fff;
   box-shadow: 0 6px 16px rgba(8, 122, 80, 0.25);
+  flex: 1 1 100%;
 }
 .tm-act-wa {
   background: #25d366;
   color: #fff;
+  flex: 1 1 42%;
 }
 .tm-act-ghost {
   background: #eef5f1;
   color: #1a3d2e;
   border: 1px solid #d5e5dc;
+  flex: 1 1 42%;
+}
+.tm-act-ghost.is-saved {
+  background: #e6f6ee;
+  color: #0b6e4f;
+  border-color: #9fd4b8;
 }
 
 .tm-scan-again {
