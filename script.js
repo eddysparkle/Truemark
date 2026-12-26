@@ -607,70 +607,123 @@
     const qSearch = encodeURIComponent((brand ? brand + " " : "") + name);
 
     scanResult.hidden = false;
+
+    // Tier: only true unit-auth gets full VERIFIED
+    var isVerified = !!(options.authVerified);
+    var badgeTitle = isVerified ? "TRUE MARK VERIFIED" : "TRUE MARK IDENTIFIED";
+    var badgeSub = isVerified
+      ? "Manufacturer-backed unit check passed. Still compare the physical pack."
+      : "Product found in TrueMark catalogue. This identifies the product type — not a guarantee this physical pack is genuine.";
+    var badgeColor = isVerified ? "#16a34a" : "#0d9488";
+
+    var originText = countries || "See pack / manufacturer";
+    var mfrText = manufacturer || brand || "See pack label";
+    var catText = category || "Consumer product";
+    var sizeText = quantity || "See pack";
+
     scanResult.innerHTML =
-      '<div class="tm-result-card">' +
-      statusRibbonHtml(ribbonPayload) +
-      '<div class="tm-card-top">' +
-      imageHtml +
-      '<div class="tm-card-head">' +
-      "<h3>" +
-      escapeHTML(name) +
-      "</h3>" +
-      (brand
-        ? '<p class="tm-card-brand">' + escapeHTML(brand) + "</p>"
-        : "") +
-      evidenceTierHtml({
-        catalogue: true,
-        manufacturer: mfgReg,
-        authCode: !!options.authVerified,
-        regulator: false
-      }) +
-      "</div></div>" +
-      '<dl class="tm-spec-list">' +
-      detailRows
-        .map(function (row) {
-          return (
-            "<div><dt>" +
-            escapeHTML(row[0]) +
-            "</dt><dd>" +
-            escapeHTML(row[1]) +
-            "</dd></div>"
-          );
-        })
-        .join("") +
-      "</dl>" +
-      (ingredients && String(ingredients).trim()
-        ? '<div class="tm-ing-box"><span>Ingredients</span><p>' +
-          escapeHTML(String(ingredients).slice(0, 280)) +
-          (String(ingredients).length > 280 ? "…" : "") +
-          "</p></div>"
-        : "") +
-      '<p class="tm-honest-line">Catalogue match identifies the product type. It does not authenticate this physical pack.</p>' +
-      '<div class="tm-link-row">' +
-      '<a href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAPAMS</a>' +
-      '<a href="https://www.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAFDAC</a>' +
-      '<a href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noopener noreferrer">FDA</a>' +
-      (sourceUrl
-        ? '<a href="' +
-          escapeHTML(sourceUrl) +
-          '" target="_blank" rel="noopener noreferrer">Catalogue</a>'
-        : "") +
-      "</div>" +
-      '<div class="tm-buy-mini">' +
-      '<a target="_blank" rel="noopener noreferrer" href="https://www.jumia.com.ng/catalog/?q=' +
-      qSearch +
-      '">Jumia</a>' +
-      '<a target="_blank" rel="noopener noreferrer" href="https://www.konga.com/search?search=' +
-      qSearch +
-      '">Konga</a>' +
-      '<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?tbm=shop&q=' +
-      qSearch +
-      '">Shop</a>' +
-      "</div>" +
-      renderIntelligenceReport(report, { compact: true }) +
-      resultActionsHtml() +
-      '<button id="scanAgain" class="scan-again-button" type="button">Scan another product</button>' +
-      "</div>";
+      '<div class="tm-result-card tm-result-card--premium" style="border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 8px 28px rgba(0,0,0,.08);">' +
+
+        // Hero badge (matches Reels look)
+        '<div style="text-align:center;padding:22px 16px 12px;background:linear-gradient(180deg,#ecfdf5 0%,#fff 100%);">' +
+          '<div style="width:64px;height:64px;margin:0 auto 10px;border-radius:50%;background:' + badgeColor + ';display:flex;align-items:center;justify-content:center;">' +
+            '<span style="color:#fff;font-size:32px;line-height:1;">✓</span>' +
+          '</div>' +
+          '<div style="font-weight:800;letter-spacing:.04em;color:' + badgeColor + ';font-size:15px;">' + badgeTitle + '</div>' +
+          '<p style="margin:8px 12px 0;font-size:13px;color:#475569;line-height:1.4;">' + escapeHTML(badgeSub) + '</p>' +
+        '</div>' +
+
+        statusRibbonHtml(ribbonPayload) +
+
+        '<div class="tm-card-top" style="padding:12px 16px 0;display:flex;gap:12px;align-items:flex-start;">' +
+          imageHtml +
+          '<div class="tm-card-head" style="flex:1;min-width:0;">' +
+            '<h3 style="margin:0 0 4px;font-size:18px;line-height:1.25;">' +
+            escapeHTML(name) +
+            '</h3>' +
+            (brand
+              ? '<p class="tm-card-brand" style="margin:0;color:#64748b;">' + escapeHTML(brand) + '</p>'
+              : '') +
+          '</div>' +
+        '</div>' +
+
+        // 4 info tiles
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px;">' +
+          '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;">' +
+            '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:4px;">Product info</div>' +
+            '<div style="font-weight:600;font-size:13px;color:#0f172a;">' + escapeHTML(catText) + '</div>' +
+            '<div style="font-size:12px;color:#64748b;margin-top:2px;">' + escapeHTML(sizeText) + '</div>' +
+          '</div>' +
+          '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;">' +
+            '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:4px;">Origin</div>' +
+            '<div style="font-weight:600;font-size:13px;color:#0f172a;">' + escapeHTML(String(originText).slice(0, 48)) + '</div>' +
+          '</div>' +
+          '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;">' +
+            '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:4px;">Manufacturer</div>' +
+            '<div style="font-weight:600;font-size:13px;color:#0f172a;">' + escapeHTML(String(mfrText).slice(0, 48)) + '</div>' +
+          '</div>' +
+          '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;">' +
+            '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:4px;">Barcode / ID</div>' +
+            '<div style="font-weight:600;font-size:13px;color:#0f172a;word-break:break-all;">' + escapeHTML(code || "—") + '</div>' +
+          '</div>' +
+        '</div>' +
+
+        (detailRows.length
+          ? '<dl class="tm-spec-list" style="padding:0 16px 8px;">' +
+            detailRows
+              .map(function (row) {
+                return (
+                  "<div><dt>" +
+                  escapeHTML(row[0]) +
+                  "</dt><dd>" +
+                  escapeHTML(row[1]) +
+                  "</dd></div>"
+                );
+              })
+              .join("") +
+            "</dl>"
+          : "") +
+
+        (ingredients && String(ingredients).trim()
+          ? '<div class="tm-ing-box" style="margin:0 16px 12px;"><span>Ingredients / composition</span><p>' +
+            escapeHTML(String(ingredients).slice(0, 280)) +
+            (String(ingredients).length > 280 ? "…" : "") +
+            "</p></div>"
+          : "") +
+
+        '<p class="tm-honest-line" style="margin:0 16px 12px;font-size:12px;color:#64748b;">' +
+          (isVerified
+            ? "Unit authentication path succeeded. Always compare batch, expiry and print quality on the physical pack."
+            : "Catalogue match identifies the product type. It does not authenticate this physical pack.") +
+        '</p>' +
+
+        '<div class="tm-link-row" style="padding:0 16px 8px;display:flex;flex-wrap:wrap;gap:10px;">' +
+          '<a href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAPAMS</a>' +
+          '<a href="https://greenbook.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">Greenbook</a>' +
+          '<a href="https://www.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAFDAC</a>' +
+          (sourceUrl
+            ? '<a href="' +
+              escapeHTML(sourceUrl) +
+              '" target="_blank" rel="noopener noreferrer">Catalogue</a>'
+            : "") +
+        '</div>' +
+
+        '<div class="tm-buy-mini" style="padding:0 16px 12px;display:flex;flex-wrap:wrap;gap:10px;">' +
+          '<a target="_blank" rel="noopener noreferrer" href="https://www.jumia.com.ng/catalog/?q=' +
+          qSearch +
+          '">Jumia</a>' +
+          '<a target="_blank" rel="noopener noreferrer" href="https://www.konga.com/search?search=' +
+          qSearch +
+          '">Konga</a>' +
+          '<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?tbm=shop&q=' +
+          qSearch +
+          '">Shop</a>' +
+        '</div>' +
+
+        renderIntelligenceReport(report, { compact: true }) +
+        resultActionsHtml() +
+        '<button id="scanAgain" class="scan-again-button" type="button">Scan another product</button>' +
+      '</div>';
 
     try {
       addScanAgainButton();
