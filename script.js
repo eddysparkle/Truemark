@@ -309,17 +309,17 @@
       information_matched: {
         tone: "verified",
         title: "TRUE MARK VERIFIED",
-        sub: "Product record found. Confirm name, brand and size on the physical pack."
+        sub: "Product record matched. Confirm name, brand and size on the pack."
       },
       catalogue_match: {
         tone: "verified",
         title: "TRUE MARK VERIFIED",
-        sub: "Product record found. Confirm name, brand and size on the physical pack."
+        sub: "Product record matched. Confirm name, brand and size on the pack."
       },
       match: {
         tone: "verified",
         title: "TRUE MARK VERIFIED",
-        sub: "Product record found. Confirm name, brand and size on the physical pack."
+        sub: "Product record matched. Confirm name, brand and size on the pack."
       },
       manufacturer: {
         tone: "verified",
@@ -454,10 +454,10 @@
 
   function resultActionsHtml() {
     return (
-      '<div class="share-row">' +
-      '<button type="button" class="chip-btn share-result-btn">Share</button>' +
-      '<button type="button" class="chip-btn whatsapp-share-btn">WhatsApp</button>' +
-      '<button type="button" class="chip-btn save-watch-btn">Save product</button>' +
+      '<div class="tm-result-actions">' +
+      '<button type="button" class="tm-act-btn tm-act-primary share-result-btn">Share result</button>' +
+      '<button type="button" class="tm-act-btn tm-act-wa whatsapp-share-btn">WhatsApp</button>' +
+      '<button type="button" class="tm-act-btn tm-act-ghost save-watch-btn">Save</button>' +
       "</div>"
     );
   }
@@ -700,20 +700,46 @@
     });
 
     const imageHtml = image
-      ? '<div class="tm-card-img"><img src="' +
+      ? '<div class="tm-hero-img"><img src="' +
         escapeHTML(image) +
-        '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.style.display=\'none\'"></div>'
-      : '<div class="tm-card-img tm-card-img-empty" aria-hidden="true">📦</div>';
+        '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest(\'.tm-hero-img\').classList.add(\'is-empty\')"></div>'
+      : "";
 
     const qSearch = encodeURIComponent((brand ? brand + " " : "") + name);
 
+    const specsHtml =
+      detailRows.length
+        ? '<div class="tm-specs">' +
+          detailRows
+            .map(function (row) {
+              return (
+                '<div class="tm-spec">' +
+                '<span class="tm-spec-k">' +
+                escapeHTML(row[0]) +
+                "</span>" +
+                '<span class="tm-spec-v">' +
+                escapeHTML(row[1]) +
+                "</span></div>"
+              );
+            })
+            .join("") +
+          "</div>"
+        : "";
+
+    const ingredientsHtml =
+      ingredients && String(ingredients).trim()
+        ? '<div class="tm-ing-box"><span>Ingredients</span><p>' +
+          escapeHTML(String(ingredients).slice(0, 280)) +
+          (String(ingredients).length > 280 ? "…" : "") +
+          "</p></div>"
+        : "";
+
     scanResult.hidden = false;
     scanResult.innerHTML =
-      '<div class="tm-result-card">' +
+      '<div class="tm-result-card tm-result-premium">' +
       statusRibbonHtml(ribbonPayload) +
-      '<div class="tm-card-top">' +
       imageHtml +
-      '<div class="tm-card-head">' +
+      '<div class="tm-product-identity">' +
       "<h3>" +
       escapeHTML(name) +
       "</h3>" +
@@ -726,37 +752,23 @@
         authCode: !!options.authVerified,
         regulator: false
       }) +
-      "</div></div>" +
-      '<dl class="tm-spec-list">' +
-      detailRows
-        .map(function (row) {
-          return (
-            "<div><dt>" +
-            escapeHTML(row[0]) +
-            "</dt><dd>" +
-            escapeHTML(row[1]) +
-            "</dd></div>"
-          );
-        })
-        .join("") +
-      "</dl>" +
-      (ingredients && String(ingredients).trim()
-        ? '<div class="tm-ing-box"><span>Ingredients</span><p>' +
-          escapeHTML(String(ingredients).slice(0, 280)) +
-          (String(ingredients).length > 280 ? "…" : "") +
-          "</p></div>"
-        : "") +
-      '<p class="tm-honest-line">Catalogue match identifies the product type. It does not authenticate this physical pack.</p>' +
-      '<div class="tm-link-row">' +
-      '<a href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAPAMS</a>' +
-      '<a href="https://www.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAFDAC</a>' +
-      '<a href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noopener noreferrer">FDA</a>' +
-      (sourceUrl
-        ? '<a href="' +
-          escapeHTML(sourceUrl) +
-          '" target="_blank" rel="noopener noreferrer">Catalogue</a>'
-        : "") +
       "</div>" +
+      specsHtml +
+      ingredientsHtml +
+      '<div class="tm-official-block">' +
+      '<p class="tm-block-label">Official checks</p>' +
+      '<div class="tm-link-row">' +
+      '<a class="tm-official-link" href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAPAMS</a>' +
+      '<a class="tm-official-link" href="https://www.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAFDAC</a>' +
+      '<a class="tm-official-link" href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noopener noreferrer">FDA alerts</a>' +
+      (sourceUrl
+        ? '<a class="tm-official-link" href="' +
+          escapeHTML(sourceUrl) +
+          '" target="_blank" rel="noopener noreferrer">Source</a>'
+        : "") +
+      "</div></div>" +
+      '<div class="tm-shop-block">' +
+      '<p class="tm-block-label">Find sellers</p>' +
       '<div class="tm-buy-mini">' +
       '<a target="_blank" rel="noopener noreferrer" href="https://www.jumia.com.ng/catalog/?q=' +
       qSearch +
@@ -766,13 +778,15 @@
       '">Konga</a>' +
       '<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?tbm=shop&q=' +
       qSearch +
-      '">Shop</a>' +
-      "</div>" +
+      '">Google Shop</a>' +
+      "</div></div>" +
       renderIntelligenceReport(report, { compact: true }) +
       resultActionsHtml() +
-      '<button id="scanAgain" class="scan-again-button" type="button">Scan another product</button>' +
+      '<button id="scanAgain" class="tm-scan-again" type="button">Scan another product</button>' +
+      '<p class="tm-honest-line">Always compare this result with the physical pack before you buy.</p>' +
       "</div>";
 
+    
     try {
       addScanAgainButton();
     } catch (e) {}
