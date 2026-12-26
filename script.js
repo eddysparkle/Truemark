@@ -769,6 +769,7 @@
           '<a href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAPAMS</a>' +
           '<a href="https://greenbook.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">Greenbook</a>' +
           '<a href="https://www.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAFDAC</a>' +
+          '<a href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noopener noreferrer">FDA</a>' +
           (sourceUrl
             ? '<a href="' +
               escapeHTML(sourceUrl) +
