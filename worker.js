@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '9.4.0';
+const VERSION = '9.4.2';
 /* TrueMark Worker RELEASE CANDIDATE 9.0.0
  * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
  * placeholder barcode rejection, scored search, POST /identify multi-method engine.
@@ -447,13 +447,11 @@ async function ensurePriorityCatalogue(db) {
     { name: 'Tecno Phone', brand: 'Tecno', category: 'Electronics', barcode: '', nafdac: '', note: 'Search model number' },
     { name: 'Samsung Charger', brand: 'Samsung', category: 'Electronics', barcode: '', nafdac: '', note: 'Scan barcode / model' },
     { name: 'Ori Charger', brand: 'Various', category: 'Electronics', barcode: '', nafdac: '', note: 'High counterfeit category' },
-
     // --- East / Southern Africa ---
     { name: 'Royco Cubes', brand: 'Royco', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Popular in East Africa — scan barcode' },
     { name: 'Kabras Sugar', brand: 'Kabras', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Kenya — scan barcode' },
     { name: 'Tusker Lager', brand: 'Tusker', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Kenya — scan barcode' },
     { name: 'Chibuku', brand: 'Chibuku', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Southern Africa — verify pack' },
-
     // --- United States common ---
     { name: 'Advil', brand: 'Advil', category: 'Health & medicines', barcode: '', nafdac: '', note: 'US OTC — scan UPC' },
     { name: 'Tylenol', brand: 'Tylenol', category: 'Health & medicines', barcode: '', nafdac: '', note: 'US OTC — scan UPC' },
@@ -469,12 +467,10 @@ async function ensurePriorityCatalogue(db) {
     { name: 'Oreos', brand: 'Oreo', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Scan UPC' },
     { name: 'Pepsi Cola', brand: 'Pepsi', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan UPC' },
     { name: 'Apple iPhone', brand: 'Apple', category: 'Electronics', barcode: '', nafdac: '', note: 'Use model / serial — not only barcode' },
-
     // --- Canada ---
     { name: 'Maple Syrup', brand: 'Various', category: 'Food & groceries', barcode: '', nafdac: '', note: 'CA specialty — scan barcode' },
     { name: 'Tim Hortons Coffee', brand: 'Tim Hortons', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Scan barcode' },
     { name: 'President Choice', brand: "President's Choice", category: 'Food & groceries', barcode: '', nafdac: '', note: 'Canadian private label — scan barcode' },
-
     // --- Australia ---
     { name: 'Vegemite', brand: 'Vegemite', category: 'Food & groceries', barcode: '', nafdac: '', note: 'AU icon — scan barcode' },
     { name: 'Tim Tam', brand: 'Arnott', category: 'Food & groceries', barcode: '', nafdac: '', note: 'AU — scan barcode' },
@@ -482,7 +478,7 @@ async function ensurePriorityCatalogue(db) {
     { name: 'Bundaberg Ginger Beer', brand: 'Bundaberg', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'AU — scan barcode' },
     { name: 'Weet-Bix', brand: 'Sanitarium', category: 'Food & groceries', barcode: '', nafdac: '', note: 'AU/NZ — scan barcode' },
 
-    // Nigerian / West African beauty & personal care
+    // Nigerian / West African beauty & personal care (name matches — not authenticity)
     { name: 'Glow Booster Lightening Oil', brand: 'Various', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Skin lightening oil category — confirm NAFDAC on pack; many lookalike brands' },
     { name: 'Lightening Oil', brand: 'Various', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Generic lightening oil — verify brand and NAFDAC on pack' },
     { name: 'Body Lightening Oil', brand: 'Various', category: 'Beauty & cosmetics', barcode: '', nafdac: '', note: 'Confirm manufacturer and NAFDAC; avoid unlabelled packs' },
@@ -526,130 +522,62 @@ async function ensurePriorityCatalogue(db) {
     { name: 'Paracetamol Tablets', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Common analgesic — check NAFDAC and packaging' },
     { name: 'ORS Sachet', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Oral rehydration — check NAFDAC' },
     { name: 'Pure Water Sachet', brand: 'Various', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Confirm NAFDAC number printed on sachet' },
+    { name: 'Peak Milk', brand: 'FrieslandCampina', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Packaged dairy — match brand packaging' },
+    { name: 'Indomie Instant Noodles', brand: 'Indofood', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Popular noodles — match pack design' },
+    { name: 'Coca-Cola', brand: 'Coca-Cola', category: 'Drinks & beverages', barcode: '', nafdac: '', note: 'Beverage — public catalogue may also match barcode' },
+    { name: 'Dettol Antiseptic', brand: 'Reckitt', category: 'Personal care', barcode: '', nafdac: '', note: 'Antiseptic liquid — check seal and NAFDAC if present' },
+    { name: 'Robb', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Balm — verify pack details' },
+    { name: 'Emzor Paracetamol', brand: 'Emzor', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Nigerian OTC — verify NAFDAC on pack' },
+    { name: 'Augmentin', brand: 'GSK', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — prescription product; verify pack and NAFDAC' },
     { name: 'Goya Olive Oil', brand: 'Goya', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Imported food oil — match label' },
+    { name: 'Hypo Bleach', brand: 'Hypo', category: 'Household products', barcode: '', nafdac: '', note: 'Household cleaner — check seal' },
     { name: 'Always Sanitary Pad', brand: 'Always', category: 'Personal care', barcode: '', nafdac: '', note: 'Personal care — match pack size' },
     { name: 'Samsung Galaxy', brand: 'Samsung', category: 'Electronics', barcode: '', nafdac: '', note: 'Electronics — use model number on box; barcode may identify accessory SKU' },
     { name: 'Infinix', brand: 'Infinix', category: 'Electronics', barcode: '', nafdac: '', note: 'Phone brand common in NG — search full model name' },
     { name: 'Tecno', brand: 'Tecno', category: 'Electronics', barcode: '', nafdac: '', note: 'Phone brand common in NG — search full model name' },
+    { name: 'Closeup Toothpaste', brand: 'Closeup', category: 'Personal care', barcode: '', nafdac: '', note: 'Oral care — match variant on pack' },
+    { name: 'Lux Soap', brand: 'Lux', category: 'Personal care', barcode: '', nafdac: '', note: 'Soap — match fragrance variant' },
+
     { name: 'Panadol Extra', brand: 'GSK', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Analgesic — verify NAFDAC and expiry on pack' },
     { name: 'Boska Tablets', brand: 'Emzor', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Common NG analgesic — check pack details' },
+    { name: 'Emzor Paracetamol', brand: 'Emzor', category: 'Health & medicines', barcode: '', nafdac: '', note: 'NG pharmaceutical brand — verify NAFDAC' },
+    { name: 'Postinor 2', brand: 'Gedeon Richter', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Emergency contraceptive — many fakes; verify pack' },
     { name: 'Flagyl', brand: 'Sanofi', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antimicrobial — verify NAFDAC and strength' },
+    { name: 'Augmentin', brand: 'GSK', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — prescription product; verify pack' },
+    { name: 'ORS Sachet', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Oral rehydration — check NAFDAC on sachet' },
     { name: 'Vitamin C Tablets', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Supplement — match strength on pack' },
+    { name: 'Blood Tonic', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Common tonic category — verify brand and NAFDAC' },
+    { name: 'Skin Lightening Cream', brand: 'Various', category: 'Beauty & personal care', barcode: '', nafdac: '', note: 'High counterfeit risk — check NAFDAC and banned ingredients guidance' },
     { name: 'Fair & Lovely', brand: 'Various', category: 'Beauty & personal care', barcode: '', nafdac: '', note: 'Cosmetic — verify regulatory status and pack' },
     { name: 'Robb', brand: 'Robb', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Topical balm — match pack' },
     { name: 'Aboniki Balm', brand: 'Aboniki', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Popular NG balm — check seal' },
     { name: 'Mama Put Seasoning', brand: 'Various', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Food seasoning — prefer labelled NAFDAC packs' },
+    { name: 'Maggi Star', brand: 'Maggi', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Seasoning cube — match variant' },
+    { name: 'Knorr Cubes', brand: 'Knorr', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Seasoning — match pack size' },
+    { name: 'Power Oil', brand: 'Power Oil', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Cooking oil — check seal and label' },
     { name: 'Devon Kings Oil', brand: 'Devon Kings', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Cooking oil common in NG' },
+    { name: 'Eva Water', brand: 'Eva', category: 'Drinks', barcode: '', nafdac: '', note: 'Bottled water — check NAFDAC on pack' },
     { name: 'Ragolis Water', brand: 'Ragolis', category: 'Drinks', barcode: '', nafdac: '', note: 'Bottled water — check seal' },
+    { name: 'Aquafina', brand: 'PepsiCo', category: 'Drinks', barcode: '', nafdac: '', note: 'Bottled water — match label' },
+    { name: 'Maltina', brand: 'Nigerian Breweries', category: 'Drinks', barcode: '', nafdac: '', note: 'Malt drink — match variant' },
+    { name: 'Amstel Malta', brand: 'Amstel', category: 'Drinks', barcode: '', nafdac: '', note: 'Malt drink — match pack' },
     { name: 'Yoghurt Fan Milk', brand: 'Fan Milk', category: 'Drinks', barcode: '', nafdac: '', note: 'Dairy drink — check cold chain and date' },
     { name: 'Hollandia Yoghurt', brand: 'Hollandia', category: 'Drinks', barcode: '', nafdac: '', note: 'Yoghurt drink — check expiry' },
     { name: 'Dano Milk', brand: 'Arla', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Milk powder — match pack size' },
+    { name: 'Three Crowns Milk', brand: 'Three Crowns', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Evaporated milk — check seal' },
     { name: 'Golden Penny Semovita', brand: 'Golden Penny', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Staple food — match pack' },
+    { name: 'Dangote Sugar', brand: 'Dangote', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Staple — match pack weight' },
+    { name: 'Dangote Salt', brand: 'Dangote', category: 'Food & groceries', barcode: '', nafdac: '', note: 'Staple — check iodized label' },
     { name: 'Washing Soap', brand: 'Various', category: 'Household products', barcode: '', nafdac: '', note: 'Household — match brand on pack' },
     { name: 'Morning Fresh', brand: 'Morning Fresh', category: 'Household products', barcode: '', nafdac: '', note: 'Dishwashing liquid — match size' },
+    { name: 'Harpic', brand: 'Harpic', category: 'Household products', barcode: '', nafdac: '', note: 'Toilet cleaner — check seal' },
+    { name: 'Omo Detergent', brand: 'Omo', category: 'Household products', barcode: '', nafdac: '', note: 'Laundry — match variant' },
     { name: 'Good Mama', brand: 'Good Mama', category: 'Household products', barcode: '', nafdac: '', note: 'Detergent common in NG' },
     { name: 'Nivea Lotion', brand: 'Nivea', category: 'Beauty & personal care', barcode: '', nafdac: '', note: 'Skincare — match variant; check NAFDAC if present' },
     { name: 'Vaseline', brand: 'Vaseline', category: 'Beauty & personal care', barcode: '', nafdac: '', note: 'Petroleum jelly — match pack' },
     { name: 'Cussons Baby', brand: 'Cussons', category: 'Beauty & personal care', barcode: '', nafdac: '', note: 'Baby care — verify pack carefully' },
+    { name: 'Pampers', brand: 'Pampers', category: 'Personal care', barcode: '', nafdac: '', note: 'Diapers — match size code on pack' },
     { name: 'Molfix', brand: 'Molfix', category: 'Personal care', barcode: '', nafdac: '', note: 'Diapers — match size' },
-
-    // =====================================================================
-    // NEW — High-demand Instagram pharmacy searches (added, no duplicates)
-    // =====================================================================
-
-    // Blood pressure / cardiovascular
-    { name: 'Nifecard XL 30 mg', brand: 'Lek', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Nifedipine extended-release 30 mg — verify NAFDAC number on pack' },
-    { name: 'Nifecard XL 60 mg', brand: 'Lek', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Nifedipine extended-release 60 mg — verify NAFDAC number on pack' },
-    { name: 'Nifecard XL', brand: 'Lek / Sandoz', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Nifedipine XL tablets — always confirm strength and NAFDAC on pack' },
-    { name: 'Adalat XL', brand: 'Bayer', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Nifedipine extended-release — verify pack' },
-    { name: 'Cordipin XL', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Nifedipine XL — verify NAFDAC and manufacturer' },
-    { name: 'Amlodipine 5 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Common BP medicine — verify NAFDAC and pack' },
-    { name: 'Amlodipine 10 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Common BP medicine — verify NAFDAC and pack' },
-    { name: 'Lisinopril 5 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'ACE inhibitor — verify NAFDAC' },
-    { name: 'Lisinopril 10 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'ACE inhibitor — verify NAFDAC' },
-    { name: 'Atenolol 50 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Beta-blocker — verify NAFDAC' },
-    { name: 'Atenolol 100 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Beta-blocker — verify NAFDAC' },
-    { name: 'Losartan 50 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'ARB for BP — verify NAFDAC' },
-    { name: 'Losartan 100 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'ARB for BP — verify NAFDAC' },
-    { name: 'Hydrochlorothiazide 25 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diuretic — verify NAFDAC' },
-    { name: 'Carvedilol 6.25 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Beta-blocker — verify NAFDAC' },
-    { name: 'Carvedilol 12.5 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Beta-blocker — verify NAFDAC' },
-    { name: 'Bisoprolol 5 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Beta-blocker — verify NAFDAC' },
-    { name: 'Ramipril 5 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'ACE inhibitor — verify NAFDAC' },
-    { name: 'Telmisartan 40 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'ARB — verify NAFDAC' },
-    { name: 'Telmisartan 80 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'ARB — verify NAFDAC' },
-
-    // Diabetes
-    { name: 'Metformin 500 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diabetes medicine — verify NAFDAC and pack' },
-    { name: 'Metformin 850 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diabetes medicine — verify NAFDAC' },
-    { name: 'Metformin 1000 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diabetes medicine — verify NAFDAC' },
-    { name: 'Glimepiride 1 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diabetes medicine — verify strength and NAFDAC' },
-    { name: 'Glimepiride 2 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diabetes medicine — verify strength and NAFDAC' },
-    { name: 'Glimepiride 4 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diabetes medicine — verify strength and NAFDAC' },
-    { name: 'Glibenclamide 5 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Diabetes medicine — verify NAFDAC' },
-    { name: 'Sitagliptin', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'DPP-4 inhibitor — verify NAFDAC' },
-    { name: 'Insulin', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Cold-chain critical — check expiry and storage' },
-
-    // Antibiotics & infections
-    { name: 'Flagyl 400 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Metronidazole — verify NAFDAC' },
-    { name: 'Ciprofloxacin 500 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC and expiry' },
-    { name: 'Ciprofloxacin 250 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC' },
-    { name: 'Augmentin 625 mg', brand: 'GSK', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — prescription product; verify pack' },
-    { name: 'Augmentin 1g', brand: 'GSK', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — prescription product; verify pack' },
-    { name: 'Azithromycin 500 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC' },
-    { name: 'Azithromycin 250 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC' },
-    { name: 'Doxycycline 100 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC' },
-    { name: 'Levofloxacin 500 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC' },
-    { name: 'Cefuroxime 500 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic — verify NAFDAC' },
-    { name: 'Ceftriaxone', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Injectable antibiotic — verify NAFDAC' },
-    { name: 'Tinidazole', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antiprotozoal — verify NAFDAC' },
-    { name: 'Secnidazole', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antiprotozoal — verify NAFDAC' },
-
-    // Pain / fever
-    { name: 'Ibuprofen 400 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'NSAID — verify NAFDAC' },
-    { name: 'Diclofenac 50 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'NSAID — verify NAFDAC' },
-    { name: 'Diclofenac 75 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'NSAID — verify NAFDAC' },
-    { name: 'Tramadol 50 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Opioid analgesic — controlled; verify NAFDAC carefully' },
-    { name: 'Tramadol 100 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Opioid analgesic — controlled; verify NAFDAC carefully' },
-    { name: 'Buscopan', brand: 'Sanofi', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antispasmodic — verify NAFDAC' },
-    { name: 'Hyoscine', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antispasmodic — verify NAFDAC' },
-
-    // Stomach / GI
-    { name: 'Omeprazole 20 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'PPI — verify NAFDAC' },
-    { name: 'Omeprazole 40 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'PPI — verify NAFDAC' },
-    { name: 'Esomeprazole 20 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'PPI — verify NAFDAC' },
-    { name: 'Esomeprazole 40 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'PPI — verify NAFDAC' },
-    { name: 'Pantoprazole 40 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'PPI — verify NAFDAC' },
-    { name: 'Loperamide', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Anti-diarrhoeal — verify NAFDAC' },
-
-    // Extra malaria
-    { name: 'Lonart', brand: 'Bliss GVS', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antimalarial — verify NAFDAC on pack' },
-    { name: 'Coartem Dispersible', brand: 'Novartis', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Paediatric antimalarial — verify NAFDAC' },
-    { name: 'Artemether Lumefantrine', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antimalarial combination — verify NAFDAC' },
-
-    // Allergy / respiratory
-    { name: 'Cetirizine 10 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antihistamine — verify NAFDAC' },
-    { name: 'Loratadine 10 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antihistamine — verify NAFDAC' },
-    { name: 'Chlorpheniramine', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antihistamine — verify NAFDAC' },
-    { name: 'Salbutamol Inhaler', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Asthma inhaler — verify NAFDAC carefully' },
-    { name: 'Ventolin', brand: 'GSK', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Salbutamol inhaler — high counterfeit risk; verify carefully' },
-    { name: 'Prednisolone 5 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Corticosteroid — verify NAFDAC' },
-    { name: 'Prednisolone 10 mg', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Corticosteroid — verify NAFDAC' },
-
-    // Vitamins / women’s health
-    { name: 'Folic Acid', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Vitamin — verify NAFDAC' },
-    { name: 'Ferrous Sulphate', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Iron supplement — verify NAFDAC' },
-    { name: 'Multivitamin', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Supplement — many brands; check NAFDAC' },
-    { name: 'Calcium + Vitamin D', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Supplement — verify NAFDAC' },
-    { name: 'Levonorgestrel', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Emergency contraceptive — verify NAFDAC' },
-    { name: 'Oral Contraceptive Pills', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Family planning — verify NAFDAC and pack carefully' },
-
-    // Skin / topical
-    { name: 'Clotrimazole Cream', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antifungal cream — verify NAFDAC' },
-    { name: 'Betamethasone Cream', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Steroid cream — verify NAFDAC' },
-    { name: 'Hydrocortisone Cream', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Mild steroid cream — verify NAFDAC' },
-    { name: 'Calamine Lotion', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Skin soother — verify pack' },
-    { name: 'Gentamicin Cream', brand: 'Various', category: 'Health & medicines', barcode: '', nafdac: '', note: 'Antibiotic cream — verify NAFDAC' },
 
   ];
 
@@ -691,7 +619,6 @@ async function ensurePriorityCatalogue(db) {
     console.warn('TrueMark seed catalogue:', e && e.message);
   }
 }
-
 
 
 function makeResult(status, title, message, sources = [], extra = {}) {
@@ -807,11 +734,8 @@ function scoreProductMatch(product, term, tokens) {
   // Prefer manufacturer_registered / priority seeds slightly for NG relevance
   if (product.confidence === 'priority_seed') score += 5;
   if (product.confidence === 'manufacturer_registered') score += 8;
-
-  // Extra boost for blood-pressure / common Nigerian medicines
-  if (/medicine|health|pharma|drug/i.test(cat) &&
-      /nifecard|nifedipine|amlodipine|lisinopril|atenolol|metformin|lonart|coartem|minoxidil|tablet|capsule|xl|flagyl|augmentin|omeprazole/i.test(term)) {
-    score += 12;
+  if (/medicine|health|pharma|drug/i.test(cat) && /lonart|coartem|minoxidil|tablet|capsule/i.test(term)) {
+    score += 6;
   }
   return score;
 }
@@ -885,7 +809,7 @@ async function searchProducts(db, query, limit = 15) {
   // Score and rank — drop weak fuzzy noise
   const scored = rows
     .map((p) => ({ p, score: scoreProductMatch(p, term, tokens) }))
-    .filter((x) => x.score >= 12)
+    .filter((x) => x.score >= 20)
     .sort((a, b) => b.score - a.score);
 
   return scored.slice(0, limit).map((x) => ({
@@ -1682,25 +1606,7 @@ async function searchProductsRoute(url, env) {
     const image_url = await resolveProductImageUrl(db, env, p.id, p.image_url);
     resolved.push({ ...p, image_url });
   }
-
-  const isMedicineQuery = /(nifecard|nifedipine|amlodipine|lisinopril|metformin|tablet|capsule|medicine|drug|bp|blood pressure|flagyl|augmentin|omeprazole)/i.test(query);
-
-  return jsonResponse({
-    success: true,
-    products: resolved,
-    query: query,
-    is_medicine_query: isMedicineQuery,
-    guidance: resolved.length === 0 ? {
-      title: 'No exact catalogue match yet',
-      message: 'TrueMark has not indexed this exact product yet. This does not mean it is fake.',
-      actions: [
-        { label: 'Search NAFDAC Greenbook', url: 'https://greenbook.nafdac.gov.ng/' },
-        { label: 'Verify on NAPAMS', url: 'https://registration.nafdac.gov.ng/' },
-        { label: 'Photograph the label', action: 'label' },
-        { label: 'Report this product', action: 'report' }
-      ]
-    } : null
-  });
+  return jsonResponse({ success: true, products: resolved });
 }
 
 async function productDetailsRoute(productId, env) {
@@ -5186,72 +5092,161 @@ async function issueAuthCodesRoute(request, env) {
 }
 
 async function verifyAuthCodeRoute(request, env) {
-  // Public consumer check for manufacturer-issued codes
-  const body = await readJson(request);
-  const code = clean(body.code || body.auth_code, 80);
-  if (!code) {
-    return jsonResponse({ success: false, error: 'code required' }, 400);
-  }
-  const db = requireDatabase(env);
-  await ensureBusinessTables(db);
-  const hashBuffer = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(code)
-  );
-  const code_hash = [...new Uint8Array(hashBuffer)]
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+  // Public consumer check for manufacturer-issued codes.
+  // ALWAYS return a Response (jsonResponse) — never a bare makeResult object.
+  try {
+    let body = {};
+    try {
+      body = await readJson(request);
+    } catch (_) {
+      body = {};
+    }
+    const code = clean(body.code || body.auth_code || body.authCode || '', 80);
+    if (!code) {
+      return jsonResponse(
+        {
+          success: false,
+          status: 'needs_check',
+          classification: 'unverified',
+          classification_label: 'GREY — Unverified',
+          title: 'Code required',
+          message: 'Enter the authentication code printed on the pack.',
+          authenticated: false,
+          error: 'code required'
+        },
+        400
+      );
+    }
 
-  const row = await db.prepare(
-    'SELECT * FROM business_auth_codes WHERE code_hash = ? LIMIT 1'
-  ).bind(code_hash).first();
+    if (!env.DB) {
+      return jsonResponse({
+        success: false,
+        status: 'needs_check',
+        classification: 'unverified',
+        classification_label: 'GREY — Unverified',
+        title: 'Verification unavailable',
+        message: 'Authentication database is not connected. Try again later.',
+        authenticated: false,
+        error: 'database_unavailable'
+      }, 503);
+    }
 
-  if (!row) {
-    return makeResult(
-      'unverified',
-      'Authentication code not recognised',
-      'No manufacturer-backed code matched. This does not by itself prove the product is counterfeit.',
-      [],
-      { authenticated: false }
+    const db = env.DB;
+    try {
+      await ensureBusinessTables(db);
+    } catch (tableErr) {
+      console.error('ensureBusinessTables', errorMessage(tableErr));
+    }
+
+    const hashBuffer = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(code)
+    );
+    const code_hash = [...new Uint8Array(hashBuffer)]
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+
+    let row = null;
+    try {
+      row = await db
+        .prepare('SELECT * FROM business_auth_codes WHERE code_hash = ? LIMIT 1')
+        .bind(code_hash)
+        .first();
+    } catch (qErr) {
+      console.error('auth code lookup', errorMessage(qErr));
+      return jsonResponse({
+        success: false,
+        status: 'needs_check',
+        classification: 'unverified',
+        classification_label: 'GREY — Unverified',
+        title: 'Lookup failed',
+        message: 'Could not check this code right now. Try again in a moment.',
+        authenticated: false,
+        error: 'lookup_failed'
+      }, 503);
+    }
+
+    if (!row) {
+      return jsonResponse(
+        makeResult(
+          'unverified',
+          'Authentication code not recognised',
+          'No manufacturer-backed code matched. This does not by itself prove the product is counterfeit.',
+          [],
+          {
+            authenticated: false,
+            code_checked: true,
+            next_steps: [
+              'Confirm the code is typed exactly as on the pack',
+              'Use official NAFDAC / MAS channels if this is a medicine',
+              'Compare brand and packaging details carefully'
+            ]
+          }
+        )
+      );
+    }
+
+    const now = isoNow();
+    const scan_count = Number(row.scan_count || 0) + 1;
+    let rowStatus = row.status || 'active';
+    let classification = 'authenticated';
+    let message = 'Manufacturer-backed authentication code matched.';
+
+    if (row.status === 'revoked') {
+      classification = 'high_risk';
+      message = 'This authentication code was revoked by the manufacturer.';
+    } else if (scan_count > 5) {
+      rowStatus = 'suspicious';
+      classification = 'caution';
+      message =
+        'Code matched but has been scanned many times. Possible sharing, leakage, or misuse — treat with caution.';
+    }
+
+    try {
+      await db
+        .prepare(
+          `UPDATE business_auth_codes
+           SET scan_count = ?, last_scan_at = ?, first_scan_at = COALESCE(first_scan_at, ?), status = ?
+           WHERE id = ?`
+        )
+        .bind(scan_count, now, now, rowStatus, row.id)
+        .run();
+    } catch (uErr) {
+      console.error('auth code update', errorMessage(uErr));
+    }
+
+    return jsonResponse(
+      makeResult(
+        classification === 'authenticated' ? 'authenticated' : classification,
+        classification === 'authenticated' ? 'Unit code matched' : 'Code requires caution',
+        message,
+        [sourceInfo('Manufacturer auth code', '', 'manufacturer_backed')],
+        {
+          authenticated: classification === 'authenticated',
+          scan_count,
+          business_id: row.business_id || '',
+          product_id: row.product_id || '',
+          disclaimer:
+            'Authentication reflects manufacturer-issued code status only. It is not a NAFDAC registration check.'
+        }
+      )
+    );
+  } catch (e) {
+    console.error('verifyAuthCodeRoute', errorMessage(e));
+    return jsonResponse(
+      {
+        success: false,
+        status: 'needs_check',
+        classification: 'unverified',
+        classification_label: 'GREY — Unverified',
+        title: 'Verification error',
+        message: 'Something went wrong checking this code. Please try again.',
+        authenticated: false,
+        error: errorMessage(e)
+      },
+      500
     );
   }
-
-  const now = isoNow();
-  const scan_count = Number(row.scan_count || 0) + 1;
-  let status = row.status;
-  let classification = 'authenticated';
-  let message = 'Manufacturer-backed authentication code matched.';
-
-  if (row.status === 'revoked') {
-    classification = 'high_risk';
-    message = 'This authentication code was revoked by the manufacturer.';
-  } else if (scan_count > 5) {
-    status = 'suspicious';
-    classification = 'caution';
-    message =
-      'Code matched but has been scanned many times. Possible sharing, leakage, or misuse — treat with caution.';
-  }
-
-  await db.prepare(`
-    UPDATE business_auth_codes
-    SET scan_count = ?, last_scan_at = ?, first_scan_at = COALESCE(first_scan_at, ?), status = ?
-    WHERE id = ?
-  `).bind(scan_count, now, now, status, row.id).run();
-
-  return makeResult(
-    classification === 'authenticated' ? 'authenticated' : classification,
-    classification === 'authenticated' ? 'Unit code matched' : 'Code requires caution',
-    message,
-    [sourceInfo('Manufacturer auth code', '', 'manufacturer_backed')],
-    {
-      authenticated: classification === 'authenticated',
-      scan_count,
-      business_id: row.business_id,
-      product_id: row.product_id,
-      disclaimer:
-        'Authentication reflects manufacturer-issued code status only. It is not a NAFDAC registration check.'
-    }
-  );
 }
 
 
@@ -5705,7 +5700,32 @@ async function handleRequest(request, env) {
 
   if (path === '/verify/barcode' && method === 'POST') {
     const body = await readJson(request);
-    return jsonResponse(await verifyBarcode(body.barcode || body.code, env));
+    try {
+      const barcodePromise = verifyBarcode(body.barcode || body.code, env);
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Barcode lookup timed out')), 14000)
+      );
+      const result = await Promise.race([barcodePromise, timeoutPromise]);
+      return jsonResponse(result);
+    } catch (e) {
+      return jsonResponse(
+        makeResult(
+          'needs_check',
+          'Lookup timed out or failed',
+          errorMessage(e) ||
+            'Product catalogues did not respond in time. Try again, photograph the label, or search by name.',
+          [],
+          {
+            barcode: clean(body.barcode || body.code, 32),
+            next_steps: [
+              'Retry the scan',
+              'Photograph the product label',
+              'Search by product name'
+            ]
+          }
+        )
+      );
+    }
   }
 
   if (path === '/recalls' && method === 'GET') {
@@ -5737,7 +5757,25 @@ if (path.startsWith('/products/barcode/') && method === 'GET') {
   const barcode = decodeURIComponent(
     path.slice('/products/barcode/'.length)
   );
-  return jsonResponse(await verifyBarcode(barcode, env));
+  try {
+    const result = await Promise.race([
+      verifyBarcode(barcode, env),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Barcode lookup timed out')), 14000)
+      )
+    ]);
+    return jsonResponse(result);
+  } catch (e) {
+    return jsonResponse(
+      makeResult(
+        'needs_check',
+        'Lookup timed out or failed',
+        errorMessage(e) || 'Try again or search by name.',
+        [],
+        { barcode: clean(barcode, 32) }
+      )
+    );
+  }
 }
 
   
@@ -5983,6 +6021,26 @@ if (path.startsWith('/products/barcode/') && method === 'GET') {
 
 
   
+  if (path === '/push/test' && method === 'POST') {
+    // Sends a test push to all stored subscriptions (requires VAPID secrets)
+    try {
+      const body = await request.json().catch(() => ({}));
+      const result = await deliverPushToAll(
+        env,
+        {
+          kind: 'test',
+          title: body.title || 'TrueMark',
+          body: body.body || 'Test notification — background push is working.',
+          url: 'https://eddysparkle.github.io/Truemark/',
+          tag: 'truemark-test'
+        },
+        50
+      );
+      return jsonResponse({ success: true, vapid_configured: !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY), result });
+    } catch (e) {
+      return jsonResponse({ success: false, error: errorMessage(e) }, 500);
+    }
+  }
   if (path === '/push/vapid-public-key' && method === 'GET') {
     return pushVapidPublicRoute(env);
   }
@@ -6086,6 +6144,257 @@ async function publicProductRoute(productId, env) {
 
 
 /* ========== Push notifications (subscriptions + cron hooks) ========== */
+
+/* ========== Web Push sender (VAPID + aes128gcm) ========== */
+function b64UrlToUint8Array(base64Url) {
+  const padding = '='.repeat((4 - (base64Url.length % 4)) % 4);
+  const base64 = (base64Url + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function uint8ArrayToB64Url(buf) {
+  let s = '';
+  const bytes = buf instanceof ArrayBuffer ? new Uint8Array(buf) : buf;
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+async function importVapidPrivateKey(privateB64, publicB64) {
+  const dRaw = b64UrlToUint8Array(privateB64);
+  const pubRaw = b64UrlToUint8Array(publicB64);
+  // Uncompressed public key: 0x04 || x(32) || y(32)
+  let x;
+  let y;
+  if (pubRaw.length === 65 && pubRaw[0] === 4) {
+    x = pubRaw.slice(1, 33);
+    y = pubRaw.slice(33, 65);
+  } else if (pubRaw.length === 64) {
+    x = pubRaw.slice(0, 32);
+    y = pubRaw.slice(32, 64);
+  } else {
+    throw new Error('Invalid VAPID_PUBLIC_KEY length');
+  }
+  const jwk = {
+    kty: 'EC',
+    crv: 'P-256',
+    d: uint8ArrayToB64Url(dRaw),
+    x: uint8ArrayToB64Url(x),
+    y: uint8ArrayToB64Url(y)
+  };
+  return crypto.subtle.importKey(
+    'jwk',
+    jwk,
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['sign']
+  );
+}
+
+async function createVapidAuthHeader(endpoint, env) {
+  const subject = (env.VAPID_SUBJECT || 'mailto:successfulutomi@gmail.com').trim();
+  const publicKey = (env.VAPID_PUBLIC_KEY || '').trim();
+  const privateKeyB64 = (env.VAPID_PRIVATE_KEY || '').trim();
+  if (!publicKey || !privateKeyB64) throw new Error('VAPID keys not configured');
+
+  const url = new URL(endpoint);
+  const aud = url.origin;
+  const exp = Math.floor(Date.now() / 1000) + 12 * 60 * 60;
+  const header = { typ: 'JWT', alg: 'ES256' };
+  const payload = { aud, exp, sub: subject };
+  const enc = (obj) =>
+    uint8ArrayToB64Url(new TextEncoder().encode(JSON.stringify(obj)));
+  const unsigned = enc(header) + '.' + enc(payload);
+  const key = await importVapidPrivateKey(privateKeyB64, publicKey);
+  const sig = await crypto.subtle.sign(
+    { name: 'ECDSA', hash: 'SHA-256' },
+    key,
+    new TextEncoder().encode(unsigned)
+  );
+  const jwt = unsigned + '.' + uint8ArrayToB64Url(sig);
+  return {
+    authorization: 'vapid t=' + jwt + ', k=' + publicKey,
+    cryptoKey: 'p256ecdsa=' + publicKey
+  };
+}
+
+async function hkdfExpand(ikm, salt, info, length) {
+  const baseKey = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt, info },
+    baseKey,
+    length * 8
+  );
+  return new Uint8Array(bits);
+}
+
+async function encryptWebPushPayload(payloadStr, p256dhB64, authB64) {
+  const clientPublicKey = b64UrlToUint8Array(p256dhB64);
+  const authSecret = b64UrlToUint8Array(authB64);
+  const localKeys = await crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' },
+    true,
+    ['deriveBits']
+  );
+  const localPublic = new Uint8Array(
+    await crypto.subtle.exportKey('raw', localKeys.publicKey)
+  );
+  const clientKey = await crypto.subtle.importKey(
+    'raw',
+    clientPublicKey,
+    { name: 'ECDH', namedCurve: 'P-256' },
+    false,
+    []
+  );
+  const sharedSecret = new Uint8Array(
+    await crypto.subtle.deriveBits(
+      { name: 'ECDH', public: clientKey },
+      localKeys.privateKey,
+      256
+    )
+  );
+
+  // RFC 8291
+  const encoder = new TextEncoder();
+  const authInfo = encoder.encode('WebPush: info\0');
+  const keyInfoContent = new Uint8Array(authInfo.length + clientPublicKey.length + localPublic.length);
+  keyInfoContent.set(authInfo, 0);
+  keyInfoContent.set(clientPublicKey, authInfo.length);
+  keyInfoContent.set(localPublic, authInfo.length + clientPublicKey.length);
+
+  const ikm = await hkdfExpand(sharedSecret, authSecret, keyInfoContent, 32);
+  const prkKey = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+
+  const cekInfo = encoder.encode('Content-Encoding: aes128gcm\0');
+  const nonceInfo = encoder.encode('Content-Encoding: nonce\0');
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+
+  const cek = new Uint8Array(
+    await crypto.subtle.deriveBits(
+      { name: 'HKDF', hash: 'SHA-256', salt, info: cekInfo },
+      prkKey,
+      128
+    )
+  );
+  const nonce = new Uint8Array(
+    await crypto.subtle.deriveBits(
+      { name: 'HKDF', hash: 'SHA-256', salt, info: nonceInfo },
+      prkKey,
+      96
+    )
+  );
+
+  // Record size default 4096; body = plaintext + delimiter 0x02 for final record
+  const plain = encoder.encode(payloadStr);
+  const bodyWithDelim = new Uint8Array(plain.length + 1);
+  bodyWithDelim.set(plain, 0);
+  bodyWithDelim[plain.length] = 2;
+
+  const aesKey = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const encrypted = new Uint8Array(
+    await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aesKey, bodyWithDelim)
+  );
+
+  // Header: salt (16) + rs (4) + idlen (1) + keyid (local public 65)
+  const rs = 4096;
+  const header = new Uint8Array(16 + 4 + 1 + localPublic.length);
+  header.set(salt, 0);
+  header[16] = (rs >> 24) & 0xff;
+  header[17] = (rs >> 16) & 0xff;
+  header[18] = (rs >> 8) & 0xff;
+  header[19] = rs & 0xff;
+  header[20] = localPublic.length;
+  header.set(localPublic, 21);
+
+  const body = new Uint8Array(header.length + encrypted.length);
+  body.set(header, 0);
+  body.set(encrypted, header.length);
+  return body;
+}
+
+async function sendWebPush(subscription, payloadObj, env) {
+  const endpoint = subscription.endpoint;
+  const p256dh = subscription.p256dh || (subscription.keys && subscription.keys.p256dh);
+  const auth = subscription.auth || (subscription.keys && subscription.keys.auth);
+  if (!endpoint || !p256dh || !auth) {
+    return { ok: false, error: 'incomplete_subscription' };
+  }
+  const vapid = await createVapidAuthHeader(endpoint, env);
+  const payloadStr = JSON.stringify(
+    payloadObj || {
+      title: 'TrueMark',
+      body: 'Scan before you buy.',
+      url: 'https://eddysparkle.github.io/Truemark/'
+    }
+  );
+  const body = await encryptWebPushPayload(payloadStr, p256dh, auth);
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: vapid.authorization,
+      'Crypto-Key': vapid.cryptoKey,
+      'Content-Encoding': 'aes128gcm',
+      'Content-Type': 'application/octet-stream',
+      TTL: '86400',
+      Urgency: 'normal'
+    },
+    body
+  });
+  return { ok: res.ok || res.status === 201, status: res.status, error: res.ok ? null : await res.text().catch(() => '') };
+}
+
+async function deliverPushToAll(env, payloadObj, limit = 100) {
+  if (!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY)) {
+    return { sent: 0, failed: 0, skipped: true, reason: 'vapid_not_configured' };
+  }
+  await ensurePushTables(env);
+  if (!env.DB) return { sent: 0, failed: 0, skipped: true, reason: 'no_db' };
+  const { results } = await env.DB.prepare(
+    'SELECT endpoint, p256dh, auth, preferences_json FROM push_subscriptions LIMIT ?'
+  ).bind(limit).all();
+  let sent = 0;
+  let failed = 0;
+  const errors = [];
+  for (const row of results || []) {
+    try {
+      let prefs = {};
+      try { prefs = JSON.parse(row.preferences_json || '{}'); } catch (_) {}
+      if (prefs.enabled === false) continue;
+      if (payloadObj && payloadObj.kind === 'reminder' && prefs.reminder === 'off') continue;
+      if (payloadObj && payloadObj.kind === 'safety' && prefs.safety === false) continue;
+      const r = await sendWebPush(
+        { endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth },
+        payloadObj,
+        env
+      );
+      if (r.ok) {
+        sent++;
+        try {
+          await env.DB.prepare(
+            'UPDATE push_subscriptions SET last_reminder_at = ? WHERE endpoint = ?'
+          ).bind(new Date().toISOString(), row.endpoint).run();
+        } catch (_) {}
+      } else {
+        failed++;
+        if (r.status === 404 || r.status === 410) {
+          try {
+            await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?')
+              .bind(row.endpoint)
+              .run();
+          } catch (_) {}
+        }
+        if (errors.length < 5) errors.push({ status: r.status, error: String(r.error || '').slice(0, 120) });
+      }
+    } catch (e) {
+      failed++;
+      if (errors.length < 5) errors.push({ error: errorMessage(e) });
+    }
+  }
+  return { sent, failed, total: (results || []).length, errors };
+}
+
 async function ensurePushTables(env) {
   if (!env.DB) return;
   await env.DB.prepare(`
@@ -6198,7 +6507,7 @@ async function pushCronRemindersRoute(request, env) {
     return jsonResponse({ success: false, error: 'DB not bound' }, 503);
   }
   const { results } = await env.DB.prepare(
-    'SELECT id, endpoint, preferences_json, last_reminder_at FROM push_subscriptions LIMIT 500'
+    'SELECT id, endpoint, p256dh, auth, preferences_json, last_reminder_at FROM push_subscriptions LIMIT 500'
   ).all();
   const due = [];
   const now = Date.now();
@@ -6211,17 +6520,53 @@ async function pushCronRemindersRoute(request, env) {
     const gap = mode === 'daily' ? 20 * 3600 * 1000 : 2.2 * 24 * 3600 * 1000;
     if (now - (last || 0) >= gap) due.push(row);
   }
-  // Background web-push delivery requires VAPID + payload encryption (set secrets).
-  // This endpoint records due set size; client-side local notifications cover open-app cases.
+  let delivery = { sent: 0, failed: 0, skipped: true, reason: 'no_due' };
+  if (due.length && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) {
+    // Send only to due endpoints
+    delivery = { sent: 0, failed: 0, total: due.length, errors: [] };
+    for (const row of due) {
+      try {
+        let prefs = {};
+        try { prefs = JSON.parse(row.preferences_json || '{}'); } catch (_) {}
+        const r = await sendWebPush(
+          { endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth },
+          {
+            kind: 'reminder',
+            title: 'TrueMark',
+            body: 'Scan before you buy — check a product in a few seconds.',
+            url: 'https://eddysparkle.github.io/Truemark/',
+            tag: 'truemark-reminder'
+          },
+          env
+        );
+        if (r.ok) {
+          delivery.sent++;
+          try {
+            await env.DB.prepare(
+              'UPDATE push_subscriptions SET last_reminder_at = ? WHERE endpoint = ?'
+            ).bind(new Date().toISOString(), row.endpoint).run();
+          } catch (_) {}
+        } else {
+          delivery.failed++;
+          if (delivery.errors.length < 5) delivery.errors.push({ status: r.status });
+        }
+      } catch (e) {
+        delivery.failed++;
+      }
+    }
+  } else if (!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY)) {
+    delivery = { sent: 0, failed: 0, skipped: true, reason: 'vapid_not_configured' };
+  }
+
   return jsonResponse({
     success: true,
     due_count: due.length,
     total_subscriptions: (results || []).length,
     vapid_configured: !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY),
-    delivery: (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY)
-      ? 'vapid_present_client_local_also_active'
-      : 'local_on_app_open_only_until_vapid_set',
-    message: 'Reminder evaluation complete. Devices with the app open (or SW active) also self-schedule local reminders.'
+    delivery,
+    message: delivery.skipped
+      ? 'Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY secrets, then reopen the app once so devices re-subscribe.'
+      : 'Reminder push attempted for due subscriptions.'
   });
 }
 
@@ -6259,22 +6604,70 @@ async function adminPushSafetyRoute(request, env) {
       ).bind(id, title, message, new Date().toISOString()).run();
     } catch (_) {}
   }
+  let pushResult = { sent: 0, failed: 0, skipped: true };
+  try {
+    pushResult = await deliverPushToAll(
+      env,
+      {
+        kind: 'safety',
+        title,
+        body: message,
+        url: 'https://eddysparkle.github.io/Truemark/#alerts',
+        tag: 'truemark-safety',
+        renotify: true
+      },
+      200
+    );
+  } catch (e) {
+    pushResult = { sent: 0, failed: 0, error: errorMessage(e) };
+  }
   return jsonResponse({
     success: true,
     title,
     body: message,
-    note: 'Stored for clients. Web Push mass-delivery activates when VAPID secrets are set and a push sender is enabled.'
+    push: pushResult,
+    note: pushResult.skipped
+      ? 'Stored. Background push skipped until VAPID secrets are set.'
+      : 'Stored and push delivery attempted.'
   });
 }
 
 
 export default {
   async scheduled(event, env, ctx) {
-    // Cloudflare Cron Trigger → evaluate reminder due set
     ctx.waitUntil(
       (async () => {
         try {
           await ensurePushTables(env);
+          if (!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) || !env.DB) return;
+          const { results } = await env.DB.prepare(
+            'SELECT endpoint, p256dh, auth, preferences_json, last_reminder_at FROM push_subscriptions LIMIT 300'
+          ).all();
+          const now = Date.now();
+          for (const row of results || []) {
+            let prefs = {};
+            try { prefs = JSON.parse(row.preferences_json || '{}'); } catch (_) {}
+            if (prefs.enabled === false || prefs.reminder === 'off') continue;
+            const last = row.last_reminder_at ? Date.parse(row.last_reminder_at) : 0;
+            const gap = prefs.reminder === 'daily' ? 20 * 3600 * 1000 : 2.2 * 24 * 3600 * 1000;
+            if (now - (last || 0) < gap) continue;
+            try {
+              await sendWebPush(
+                { endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth },
+                {
+                  kind: 'reminder',
+                  title: 'TrueMark',
+                  body: 'Scan before you buy — check a product today.',
+                  url: 'https://eddysparkle.github.io/Truemark/',
+                  tag: 'truemark-reminder'
+                },
+                env
+              );
+              await env.DB.prepare(
+                'UPDATE push_subscriptions SET last_reminder_at = ? WHERE endpoint = ?'
+              ).bind(new Date().toISOString(), row.endpoint).run();
+            } catch (_) {}
+          }
         } catch (_) {}
       })()
     );
@@ -6293,16 +6686,36 @@ export default {
     const headers = corsHeaders(origin, env);
 
     try {
-      const response = await handleRequest(request, env);
-      const mergedHeaders = new Headers(response.headers);
+      let response = await handleRequest(request, env);
 
+      // Guards: handlers must return Response; plain JSON objects are wrapped
+      if (!response || typeof response !== 'object') {
+        response = jsonResponse({ success: false, error: 'Empty handler response' }, 500);
+      } else if (typeof response.status !== 'number' || response.status < 200 || response.status > 599) {
+        // Plain object from makeResult / route mistake — not a Response
+        if (typeof response.headers === 'undefined' || typeof response.body === 'undefined') {
+          response = jsonResponse(response, 200);
+        } else {
+          response = jsonResponse(
+            { success: false, error: 'Invalid response status from handler' },
+            500
+          );
+        }
+      }
+
+      const statusCode =
+        typeof response.status === 'number' && response.status >= 200 && response.status <= 599
+          ? response.status
+          : 200;
+
+      const mergedHeaders = new Headers(response.headers || undefined);
       for (const [key, value] of Object.entries(headers)) {
         mergedHeaders.set(key, value);
       }
 
       return new Response(response.body, {
-        status: response.status,
-        statusText: response.statusText,
+        status: statusCode,
+        statusText: response.statusText || '',
         headers: mergedHeaders
       });
     } catch (error) {
