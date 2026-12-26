@@ -33,7 +33,7 @@ body {
   font-family: "DM Sans", sans-serif;
   background: var(--background);
   color: var(--text);
-  padding-bottom: calc(var(--nav-height, 72px) + max(12px, env(safe-area-inset-bottom, 0px)) + 8px);
+  padding-bottom: 100px;
   overflow-x: hidden;
 }
 
@@ -3856,7 +3856,7 @@ body.drawer-open {
 
 /* ========== Bottom discover grid — fills empty gap ========== */
 .tm-discover {
-  margin: 8px 0 12px;
+  margin: 8px 0 28px;
   padding: 18px 16px 20px;
   border-radius: 20px;
   background:
@@ -5218,4 +5218,79 @@ body.notif-sheet-open nav.bottom-nav {
 }
 body.notif-sheet-open {
   overflow: hidden;
+}
+
+
+/* ========== TRUE MARK VERIFIED badge (ad-matched) ========== */
+.tm-verify-hero {
+  text-align: center;
+  padding: 22px 16px 18px;
+  margin: 0 0 14px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(8, 122, 80, 0.12);
+  box-shadow: 0 8px 28px rgba(8, 122, 80, 0.08);
+}
+.tm-verify-badge {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, #14b86a 0%, #087a50 100%);
+  box-shadow: 0 10px 24px rgba(8, 122, 80, 0.35);
+}
+.tm-verify-check {
+  color: #fff;
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.tm-verify-title {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #087a50;
+}
+.tm-verify-sub {
+  margin: 0 auto;
+  max-width: 28rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #5a6b63;
+}
+.tm-verify-verified .tm-verify-badge {
+  background: linear-gradient(160deg, #1ed67a 0%, #087a50 100%);
+}
+.tm-verify-caution {
+  border-color: rgba(200, 150, 20, 0.25);
+  box-shadow: 0 8px 28px rgba(180, 140, 20, 0.08);
+}
+.tm-verify-caution .tm-verify-badge {
+  background: linear-gradient(160deg, #f0c040 0%, #c9920a 100%);
+  box-shadow: 0 10px 24px rgba(200, 150, 20, 0.3);
+}
+.tm-verify-caution .tm-verify-title {
+  color: #9a7200;
+}
+.tm-verify-risk {
+  border-color: rgba(200, 40, 40, 0.2);
+}
+.tm-verify-risk .tm-verify-badge {
+  background: linear-gradient(160deg, #f05555 0%, #b01010 100%);
+  box-shadow: 0 10px 24px rgba(180, 30, 30, 0.3);
+}
+.tm-verify-risk .tm-verify-title {
+  color: #b01010;
+}
+.tm-verify-unverified .tm-verify-badge {
+  background: linear-gradient(160deg, #9aa5a0 0%, #5c6a64 100%);
+  box-shadow: 0 8px 20px rgba(80, 90, 85, 0.2);
+}
+.tm-verify-unverified .tm-verify-title {
+  color: #5c6a64;
 }
