@@ -380,7 +380,7 @@
     opts = opts || {};
     var items = [
       { on: !!opts.catalogue, label: "Catalogue" },
-      { on: !!opts.manufacturer, label: "Manufacturer" },
+      { on: !!opts.manufacturer, label: "Maker" },
       { on: !!opts.authCode, label: "Pack code" },
       { on: !!opts.regulator || !!opts.regulatory, label: "Regulator" }
     ];
@@ -647,24 +647,24 @@
           '</div>' +
         '</div>' +
 
-        // 4 info tiles
+        // 4 info tiles — labels use nowrap so "Manufacturer" never splits (R on next line)
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px;">' +
-          '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;">' +
-            '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:4px;">Product info</div>' +
-            '<div style="font-weight:600;font-size:13px;color:#0f172a;">' + escapeHTML(catText) + '</div>' +
-            '<div style="font-size:12px;color:#64748b;margin-top:2px;">' + escapeHTML(sizeText) + '</div>' +
+          '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;min-width:0;">' +
+            '<div style="font-size:11px;font-weight:600;color:#64748b;margin-bottom:6px;white-space:nowrap;">Category</div>' +
+            '<div style="font-weight:600;font-size:13px;color:#0f172a;line-height:1.35;overflow-wrap:anywhere;">' + escapeHTML(catText) + '</div>' +
+            '<div style="font-size:12px;color:#64748b;margin-top:4px;line-height:1.3;">' + escapeHTML(sizeText) + '</div>' +
           '</div>' +
-          '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;">' +
-            '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:4px;">Origin</div>' +
-            '<div style="font-weight:600;font-size:13px;color:#0f172a;">' + escapeHTML(String(originText).slice(0, 48)) + '</div>' +
+          '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;min-width:0;">' +
+            '<div style="font-size:11px;font-weight:600;color:#64748b;margin-bottom:6px;white-space:nowrap;">Origin</div>' +
+            '<div style="font-weight:600;font-size:13px;color:#0f172a;line-height:1.35;overflow-wrap:anywhere;">' + escapeHTML(String(originText).slice(0, 60)) + '</div>' +
           '</div>' +
-          '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;">' +
-            '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:4px;">Manufacturer</div>' +
-            '<div style="font-weight:600;font-size:13px;color:#0f172a;">' + escapeHTML(String(mfrText).slice(0, 48)) + '</div>' +
+          '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;min-width:0;grid-column:1 / -1;">' +
+            '<div style="font-size:11px;font-weight:600;color:#64748b;margin-bottom:6px;white-space:nowrap;">Manufacturer</div>' +
+            '<div style="font-weight:600;font-size:13px;color:#0f172a;line-height:1.4;overflow-wrap:anywhere;">' + escapeHTML(String(mfrText).slice(0, 80)) + '</div>' +
           '</div>' +
-          '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;">' +
-            '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:4px;">Barcode / ID</div>' +
-            '<div style="font-weight:600;font-size:13px;color:#0f172a;word-break:break-all;">' + escapeHTML(code || "—") + '</div>' +
+          '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;min-width:0;grid-column:1 / -1;">' +
+            '<div style="font-size:11px;font-weight:600;color:#64748b;margin-bottom:6px;white-space:nowrap;">Barcode / ID</div>' +
+            '<div style="font-weight:600;font-size:13px;color:#0f172a;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;">' + escapeHTML(code || "—") + '</div>' +
           '</div>' +
         '</div>' +
 
@@ -860,11 +860,16 @@
                 return (
                   '<button type="button" class="search-result-card" data-pm="' +
                   i +
-                  '"><strong>' +
+                  '" style="text-align:left;width:100%;padding:12px 14px;border-radius:12px;border:1px solid #e2e8f0;background:#fff;margin:0 0 8px;cursor:pointer;">' +
+                  '<strong style="display:block;font-size:0.95rem;line-height:1.35;color:#0f172a;">' +
                   escapeHTML(p.name || "Product") +
-                  "</strong><span>" +
-                  escapeHTML(p.brand || "") +
-                  (p.score ? " · score " + p.score : "") +
+                  "</strong>" +
+                  '<span style="display:block;margin-top:4px;font-size:0.8rem;line-height:1.35;color:#64748b;white-space:normal;">' +
+                  escapeHTML(
+                    [p.brand, p.manufacturer].filter(Boolean).join(" · ") ||
+                      (p.category || "")
+                  ) +
+                  (p.score ? " · match " + p.score : "") +
                   "</span></button>"
                 );
               })
@@ -1009,10 +1014,15 @@
                 return (
                   '<button type="button" class="search-result-card" data-search-i="' +
                   i +
-                  '"><strong>' +
+                  '" style="text-align:left;width:100%;padding:12px 14px;border-radius:12px;border:1px solid #e2e8f0;background:#fff;margin:0 0 8px;cursor:pointer;">' +
+                  '<strong style="display:block;font-size:0.95rem;line-height:1.35;color:#0f172a;">' +
                   escapeHTML(p.name || "Product") +
-                  "</strong><span>" +
-                  escapeHTML(p.brand || "") +
+                  "</strong>" +
+                  '<span style="display:block;margin-top:4px;font-size:0.8rem;line-height:1.35;color:#64748b;white-space:normal;">' +
+                  escapeHTML(
+                    [p.brand, p.manufacturer].filter(Boolean).join(" · ") ||
+                      (p.category || "")
+                  ) +
                   "</span></button>"
                 );
               })
@@ -1083,10 +1093,15 @@
               return (
                 '<button type="button" class="search-result-card" data-search-i="' +
                 i +
-                '"><strong>' +
+                '" style="text-align:left;width:100%;padding:12px 14px;border-radius:12px;border:1px solid #e2e8f0;background:#fff;margin:0 0 8px;cursor:pointer;">' +
+                '<strong style="display:block;font-size:0.95rem;line-height:1.35;color:#0f172a;">' +
                 escapeHTML(p.name || p.product_name || "Product") +
-                "</strong><span>" +
-                escapeHTML(p.brand || "") +
+                "</strong>" +
+                '<span style="display:block;margin-top:4px;font-size:0.8rem;line-height:1.35;color:#64748b;white-space:normal;">' +
+                escapeHTML(
+                  [p.brand, p.manufacturer].filter(Boolean).join(" · ") ||
+                    (p.category || "")
+                ) +
                 "</span></button>"
               );
             })
