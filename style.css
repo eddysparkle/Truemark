@@ -5401,3 +5401,27 @@ body:not(.app-shell-ready) .install-bar {
   text-align: center;
 }
 .tm-result-premium .share-row { display: none; }
+
+
+/* History — tap row to reopen last search */
+.history-item[role="button"] {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.history-item[role="button"]:active {
+  background: #eef7f2;
+}
+.history-item .history-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #0b6e4f;
+  background: #e6f6ee;
+  border: 1px solid #b8e0cb;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.history-item--unmatched .history-badge {
+  color: #6a7f74;
+  background: #f2f5f3;
+  border-color: #d5e0da;
+}
