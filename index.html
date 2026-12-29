@@ -198,7 +198,7 @@
   </p>
 
   <!-- Infinite promo strip (marquee / auto-scrolling horizontal carousel) -->
-  <div class="tm-ticker is-collapsed" id="tmTicker" aria-label="Product safety tips">
+  <div class="tm-ticker" id="tmTicker" aria-label="Product safety tips">
     <p class="tm-ticker-label">Tips while you shop</p>
     <div class="tm-ticker-viewport" id="tmTickerViewport">
       <div class="tm-ticker-track" id="tmTickerTrack">
@@ -288,7 +288,7 @@
 
     <div class="quick-try" id="quickTryChips">
       <p class="quick-try-label">Try searching</p>
-      <div class="tm-try-chips home-try-chips">
+      <div class="tm-try-chips">
         <button type="button" class="tm-chip" data-home-try="Lonart">Lonart</button>
         <button type="button" class="tm-chip" data-home-try="Nixoderm">Nixoderm</button>
         <button type="button" class="tm-chip" data-home-try="Minoxidil">Minoxidil</button>
@@ -298,16 +298,17 @@
       </div>
     </div>
 
-    <section class="scan-card tm-scan-hero">
-      <h2>Scan before you buy</h2>
-      <p>Barcode, label photo, or name search.</p>
+    <section class="scan-card">
+      <div class="scan-icon">▦</div>
+      <h2>Check before you buy</h2>
+      <p>Scan a product barcode, photograph its label, or search for product information.</p>
       <button class="primary-scan-button" id="scanButton" type="button">
-        Scan a product
+        Scan a product <span>→</span>
       </button>
     </section>
 
     
-    <section class="demo-scan-section is-collapsed" aria-label="How scanning looks">
+    <section class="demo-scan-section" aria-label="How scanning looks">
       <div class="demo-scan-card">
         <div class="demo-scan-media">
           <img
@@ -335,93 +336,20 @@
       </div>
     </section>
 
-    <section class="search-section tm-home-search">
-      <form id="searchForm" class="search-box tm-search-pill">
-        <span class="tm-search-ico" aria-hidden="true">⌕</span>
+    <section class="search-section">
+      <h2>Find a product</h2>
+      <form id="searchForm" class="search-box">
+        <span>⌕</span>
         <input
           type="search"
           id="productSearch"
           placeholder="Name, barcode or NAFDAC no."
           autocomplete="off"
         >
-        <button type="submit" class="tm-search-go" aria-label="Search">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        </button>
+        <button type="submit">Search</button>
       </form>
     </section>
 
-    <section class="tm-trust-banner" aria-label="How TrueMark checks work">
-      <div class="tm-trust-medal" aria-hidden="true">✓</div>
-      <div class="tm-trust-copy">
-        <strong>Catalogue check</strong>
-        <p>TrueMark matches product records and official links. Always compare the physical pack.</p>
-      </div>
-    </section>
-
-    <section class="categories-section tm-cat-row-section" id="categories">
-      <div class="section-heading tm-cat-heading">
-        <h2>Categories</h2>
-        <button type="button" class="tm-see-all" id="seeAllCategories">See all</button>
-      </div>
-      <div class="tm-cat-icons" role="list">
-        <button class="tm-cat-icon category-card" data-category="Food" type="button" role="listitem">
-          <span class="tm-cat-bubble tm-cat-food" aria-hidden="true">🍔</span>
-          <strong>Food</strong>
-        </button>
-        <button class="tm-cat-icon category-card" data-category="Drinks" type="button" role="listitem">
-          <span class="tm-cat-bubble tm-cat-drinks" aria-hidden="true">🧴</span>
-          <strong>Drinks</strong>
-        </button>
-        <button class="tm-cat-icon category-card" data-category="Beauty" type="button" role="listitem">
-          <span class="tm-cat-bubble tm-cat-beauty" aria-hidden="true">💄</span>
-          <strong>Beauty</strong>
-        </button>
-        <button class="tm-cat-icon category-card" data-category="Personal Care" type="button" role="listitem">
-          <span class="tm-cat-bubble tm-cat-care" aria-hidden="true">🪥</span>
-          <strong>Personal care</strong>
-        </button>
-      </div>
-      <div class="category-grid tm-cat-grid-more" id="categoryGridMore" hidden>
-        <button class="category-card" data-category="Household" type="button"><span>🧹</span><strong>Household</strong></button>
-        <button class="category-card" data-category="Electronics" type="button"><span>🔌</span><strong>Electronics</strong></button>
-        <button class="category-card" data-category="Health" type="button"><span>💊</span><strong>Health & medicines</strong></button>
-        <button class="category-card" data-category="Other" type="button"><span>📦</span><strong>Other products</strong></button>
-      </div>
-    </section>
-
-    <section class="tm-featured" aria-label="Popular product checks">
-      <div class="section-heading tm-cat-heading">
-        <h2>Popular checks</h2>
-        <span class="tm-muted-label">Tap to search</span>
-      </div>
-      <div class="tm-featured-scroll">
-        <button type="button" class="tm-featured-card" data-home-try="Dettol">
-          <div class="tm-featured-art tm-art-dettol" aria-hidden="true">🧴</div>
-          <strong>Dettol</strong>
-          <span>Personal care</span>
-        </button>
-        <button type="button" class="tm-featured-card" data-home-try="Lonart">
-          <div class="tm-featured-art tm-art-lonart" aria-hidden="true">💊</div>
-          <strong>Lonart</strong>
-          <span>Medicines</span>
-        </button>
-        <button type="button" class="tm-featured-card" data-home-try="Minoxidil">
-          <div class="tm-featured-art tm-art-mino" aria-hidden="true">🧴</div>
-          <strong>Minoxidil</strong>
-          <span>Hair care</span>
-        </button>
-        <button type="button" class="tm-featured-card" data-home-try="Nixoderm">
-          <div class="tm-featured-art tm-art-nixo" aria-hidden="true">✨</div>
-          <strong>Nixoderm</strong>
-          <span>Skincare</span>
-        </button>
-        <button type="button" class="tm-featured-card" data-home-try="Indomie">
-          <div class="tm-featured-art tm-art-indo" aria-hidden="true">🍜</div>
-          <strong>Indomie</strong>
-          <span>Food</span>
-        </button>
-      </div>
-    </section>
 
     <section class="auth-code-section" id="authCodeSection">
       <h2>Verify pack authentication code</h2>
@@ -439,6 +367,23 @@
         <button type="submit" id="authCodeBtn" class="chip-btn">Verify code</button>
       </form>
       <div id="authCodeResult" class="auth-code-result" hidden></div>
+    </section>
+
+    <section class="categories-section" id="categories">
+      <div class="section-heading">
+        <h2>Explore categories</h2>
+        <span>Browse products</span>
+      </div>
+      <div class="category-grid">
+        <button class="category-card" data-category="Food" type="button"><span>🥫</span><strong>Food</strong></button>
+        <button class="category-card" data-category="Drinks" type="button"><span>🥤</span><strong>Drinks</strong></button>
+        <button class="category-card" data-category="Beauty" type="button"><span>🧴</span><strong>Beauty</strong></button>
+        <button class="category-card" data-category="Personal Care" type="button"><span>🪥</span><strong>Personal care</strong></button>
+        <button class="category-card" data-category="Household" type="button"><span>🧹</span><strong>Household</strong></button>
+        <button class="category-card" data-category="Electronics" type="button"><span>🔌</span><strong>Electronics</strong></button>
+        <button class="category-card" data-category="Health" type="button"><span>💊</span><strong>Health & medicines</strong></button>
+        <button class="category-card" data-category="Other" type="button"><span>📦</span><strong>Other products</strong></button>
+      </div>
     </section>
 <section class="watchlist-section" id="watchlistSection">
       <div class="history-header">
@@ -484,7 +429,7 @@
       <p class="buy-note">Help surface pack issues. Not a public accusation against brands.</p>
     </section>
   
-        <section class="tm-discover is-collapsed" aria-label="Quick actions">
+        <section class="tm-discover" aria-label="Quick actions">
       <h2>Before you buy</h2>
       <p class="tm-discover-lead">Practical checks — separate from the menu above.</p>
       <div class="tm-discover-grid">
