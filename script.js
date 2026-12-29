@@ -47,9 +47,58 @@
   }
 
   /* ---------- History ---------- */
+  function isHistoryNoise(text) {
+    return /^(no catalogue match|no match|not found|not identified|product lookup unavailable|lookup unavailable|label text extracted|scanned|product scan|barcode \d+)$/i.test(
+      String(text || "").trim()
+    );
+  }
+
+  function historyKeys(item) {
+    var keys = [];
+    var bc = String((item && item.barcode) || "").trim().toLowerCase();
+    var nm = String((item && item.name) || "")
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, " ");
+    if (/^\d{8,14}$/.test(bc)) keys.push("b:" + bc);
+    if (bc && !isHistoryNoise(bc) && bc.length >= 2 && !/^\d{8,14}$/.test(bc)) {
+      keys.push("q:" + bc);
+    }
+    if (nm && !isHistoryNoise(nm) && nm.length >= 2) {
+      keys.push("n:" + nm);
+    }
+    if (!keys.length) {
+      keys.push("id:" + String((item && item.id) || Math.random()));
+    }
+    return keys;
+  }
+
   function getHistory() {
     try {
-      return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      var list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      if (!Array.isArray(list)) return [];
+      var seen = {};
+      var out = [];
+      for (var i = 0; i < list.length; i++) {
+        var item = list[i] || {};
+        var keys = historyKeys(item);
+        var dup = false;
+        for (var k = 0; k < keys.length; k++) {
+          if (seen[keys[k]]) {
+            dup = true;
+            break;
+          }
+        }
+        if (dup) continue;
+        for (var k2 = 0; k2 < keys.length; k2++) seen[keys[k2]] = 1;
+        out.push(item);
+      }
+      if (out.length !== list.length) {
+        try {
+          localStorage.setItem(HISTORY_KEY, JSON.stringify(out.slice(0, 40)));
+        } catch (e2) {}
+      }
+      return out;
     } catch (e) {
       return [];
     }
@@ -61,19 +110,55 @@
 
   function saveScan(identifier, name, method) {
     try {
-      const history = getHistory();
-      history.unshift({
+      var entry = {
         id: "h" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
         barcode: identifier || "",
         name: name || "Product scan",
         method: method || "Scanned",
-        date: new Date().toLocaleString()
+        date: new Date().toLocaleString(),
+        ts: Date.now()
+      };
+      var newKeys = historyKeys(entry);
+      var history = getHistory().filter(function (item) {
+        var oldKeys = historyKeys(item);
+        for (var i = 0; i < newKeys.length; i++) {
+          if (oldKeys.indexOf(newKeys[i]) !== -1) return false;
+        }
+        return true;
       });
+      history.unshift(entry);
       setHistory(history);
       displayHistory();
     } catch (e) {
       console.warn(e);
     }
+  }
+
+  function reopenHistoryItem(item) {
+    if (!item) return;
+    var q = String(item.barcode || "").trim();
+    var name = String(item.name || "").trim();
+    if (/^\d{8,14}$/.test(q) && typeof lookupBarcode === "function") {
+      showToast("Opening previous check…");
+      if (typeof openScanner === "function") openScanner();
+      lookupBarcode(q);
+      return;
+    }
+    var searchQ = q;
+    if (!searchQ || isHistoryNoise(searchQ) || /no match|not found|unavailable|not identified/i.test(searchQ)) {
+      searchQ = name;
+    }
+    if (isHistoryNoise(name) || /no catalogue match|lookup unavailable|not identified/i.test(name)) {
+      searchQ = q;
+    }
+    searchQ = String(searchQ || "").trim();
+    if (!searchQ || isHistoryNoise(searchQ)) {
+      showToast("Nothing to reopen for this entry");
+      return;
+    }
+    if ($("productSearch")) $("productSearch").value = searchQ;
+    showToast("Opening previous check…");
+    if (typeof searchByName === "function") searchByName(searchQ);
   }
 
   function renderHistoryItems(history) {
@@ -99,6 +184,8 @@
         );
         const kind = unmatched ? "unmatched" : "matched";
         const id = item.id || ("idx:" + index);
+        var reopenQ = String(item.barcode || "").trim();
+        var reopenName = String(item.name || "").trim();
         return (
           '<div class="history-item history-item--' +
           kind +
@@ -106,7 +193,12 @@
           kind +
           '" data-id="' +
           escapeHTML(String(id)) +
-          '"><div class="history-item-main"><strong>' +
+          '" data-reopen-barcode="' +
+          escapeHTML(reopenQ) +
+          '" data-reopen-name="' +
+          escapeHTML(reopenName) +
+          '" role="button" tabindex="0" title="Tap to open this check">' +
+          '<div class="history-item-main"><strong>' +
           escapeHTML(item.name || "Scan") +
           "</strong><small>" +
           escapeHTML(item.method || "Scanned") +
@@ -119,7 +211,7 @@
           escapeHTML(String(id)) +
           '" title="Remove" aria-label="Remove this history item">×</button>' +
           '<span class="history-badge">' +
-          (unmatched ? "No match" : "Logged") +
+          (unmatched ? "No match" : "Open") +
           "</span></div></div>"
         );
       })
@@ -1030,7 +1122,6 @@
           console.error("TrueMark displayProduct", paintErr);
         }
         try {
-          saveScan(q, p.name || q, "Name search");
         } catch (e) {}
         return;
       }
@@ -1077,7 +1168,6 @@
             });
           });
         }
-        saveScan(q, products[0].name || "Name search", "Name search");
         return;
       }
 
@@ -1149,7 +1239,6 @@
           });
         });
       }
-      saveScan(q, products[0].name || "Name search", "Name search");
     } catch (e) {
       showNotFound(q, e.message || "Search unavailable");
     }
@@ -1934,11 +2023,32 @@
     if (historyListEl && !historyListEl._tmDeleteBound) {
       historyListEl._tmDeleteBound = true;
       historyListEl.addEventListener("click", function (e) {
-        const btn = e.target && e.target.closest ? e.target.closest("[data-delete-id]") : null;
-        if (!btn) return;
+        const t = e.target;
+        if (!t || !t.closest) return;
+        const btn = t.closest("[data-delete-id]");
+        if (btn) {
+          e.preventDefault();
+          e.stopPropagation();
+          deleteHistoryItem(btn.getAttribute("data-delete-id"));
+          return;
+        }
+        const row = t.closest(".history-item");
+        if (!row) return;
         e.preventDefault();
-        e.stopPropagation();
-        deleteHistoryItem(btn.getAttribute("data-delete-id"));
+        reopenHistoryItem({
+          barcode: row.getAttribute("data-reopen-barcode") || "",
+          name: row.getAttribute("data-reopen-name") || ""
+        });
+      });
+      historyListEl.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        const row = e.target && e.target.closest ? e.target.closest(".history-item") : null;
+        if (!row || (e.target.closest && e.target.closest("[data-delete-id]"))) return;
+        e.preventDefault();
+        reopenHistoryItem({
+          barcode: row.getAttribute("data-reopen-barcode") || "",
+          name: row.getAttribute("data-reopen-name") || ""
+        });
       });
     }
 
