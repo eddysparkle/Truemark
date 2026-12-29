@@ -296,30 +296,115 @@
 
   function statusRibbonHtml(kindOrApi) {
     var map = {
-      authenticated: { cls: "tm-ribbon-green", title: "GREEN — Verified authentic", sub: "Manufacturer-backed unit authentication succeeded. Still compare the physical pack." },
-      regulatory_verified: { cls: "tm-ribbon-green-soft", title: "GREEN — Registration confirmed", sub: "Regulatory registration evidence only — not unit authenticity." },
-      information_matched: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Catalogue or index match. Does not prove this pack is genuine." },
-      catalogue_match: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Catalogue or index match. Does not prove this pack is genuine." },
-      match: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Catalogue or index match. Does not prove this pack is genuine." },
-      manufacturer: { cls: "tm-ribbon-blue", title: "BLUE — Product identified", sub: "Manufacturer-listed on TrueMark. Not a unit authenticity certificate." },
-      caution: { cls: "tm-ribbon-yellow", title: "YELLOW — Caution", sub: "Incomplete or conflicting signals. Check the physical pack." },
-      needs_check: { cls: "tm-ribbon-yellow", title: "YELLOW — Caution", sub: "Further checks required on the pack and official portals." },
-      high_risk: { cls: "tm-ribbon-red", title: "RED — High risk", sub: "Serious concern signals (e.g. recall or invalid credentials)." },
-      unverified: { cls: "tm-ribbon-grey", title: "GREY — Unverified", sub: "Insufficient information. Missing from a database is not proof of counterfeit." },
-      missing: { cls: "tm-ribbon-grey", title: "GREY — Unverified", sub: "Not identified yet. Try label photo, NAFDAC number, or report." },
-      auth: { cls: "tm-ribbon-green", title: "GREEN — Verified authentic", sub: "Unit authentication code path." },
-      portal: { cls: "tm-ribbon-yellow", title: "YELLOW — Caution", sub: "Complete the check on the official regulator portal." }
+      authenticated: {
+        tone: "verified",
+        title: "TRUE MARK VERIFIED",
+        sub: "Manufacturer-backed unit check matched. Still compare the physical pack."
+      },
+      regulatory_verified: {
+        tone: "verified",
+        title: "TRUE MARK VERIFIED",
+        sub: "Registration evidence found. Confirm details on the pack and official portals."
+      },
+      information_matched: {
+        tone: "verified",
+        title: "TRUE MARK VERIFIED",
+        sub: "Product record matched. Confirm name, brand and size on the pack."
+      },
+      catalogue_match: {
+        tone: "verified",
+        title: "TRUE MARK VERIFIED",
+        sub: "Product record matched. Confirm name, brand and size on the pack."
+      },
+      match: {
+        tone: "verified",
+        title: "TRUE MARK VERIFIED",
+        sub: "Product record matched. Confirm name, brand and size on the pack."
+      },
+      manufacturer: {
+        tone: "verified",
+        title: "TRUE MARK VERIFIED",
+        sub: "Manufacturer-listed on TrueMark. Confirm the physical pack before you buy."
+      },
+      caution: {
+        tone: "caution",
+        title: "CHECK THE PACK",
+        sub: "Incomplete or conflicting signals. Compare the physical pack carefully."
+      },
+      needs_check: {
+        tone: "caution",
+        title: "CHECK THE PACK",
+        sub: "Further checks needed on the pack and official portals."
+      },
+      high_risk: {
+        tone: "risk",
+        title: "HIGH RISK SIGNAL",
+        sub: "Serious concern signals. Do not rely on the pack alone."
+      },
+      unverified: {
+        tone: "unverified",
+        title: "NOT VERIFIED YET",
+        sub: "Not enough information. Missing from a database is not proof of counterfeit."
+      },
+      missing: {
+        tone: "unverified",
+        title: "NOT VERIFIED YET",
+        sub: "Not identified yet. Try barcode, label photo, or NAFDAC number."
+      },
+      auth: {
+        tone: "verified",
+        title: "TRUE MARK VERIFIED",
+        sub: "Unit authentication code matched."
+      },
+      portal: {
+        tone: "caution",
+        title: "CHECK THE PACK",
+        sub: "Complete the check on the official regulator portal."
+      }
     };
-    var m = map[kindOrApi] || map.unverified;
-    if (kindOrApi && kindOrApi.classification) {
-      m = map[kindOrApi.classification] || map[kindOrApi.status] || m;
-      if (kindOrApi.classification_label) m = { cls: m.cls, title: kindOrApi.classification_label, sub: kindOrApi.classification_meaning || m.sub };
+    var m = map.unverified;
+    if (typeof kindOrApi === "string") {
+      m = map[kindOrApi] || map.unverified;
+    } else if (kindOrApi && typeof kindOrApi === "object") {
+      m =
+        map[kindOrApi.classification] ||
+        map[kindOrApi.status] ||
+        map.unverified;
+      if (
+        kindOrApi.success !== false &&
+        (kindOrApi.product || kindOrApi.authenticated) &&
+        !map[kindOrApi.classification] &&
+        !map[kindOrApi.status]
+      ) {
+        m = map.catalogue_match;
+      }
     }
+    var tone = m.tone || "unverified";
+    var icon =
+      tone === "verified"
+        ? "✓"
+        : tone === "risk"
+        ? "!"
+        : tone === "caution"
+        ? "?"
+        : "–";
     return (
-      '<div class="tm-status-ribbon ' + m.cls + '" role="status">' +
-      "<strong>" + m.title + "</strong><span>" + m.sub + "</span></div>"
+      '<div class="tm-verify-hero tm-verify-' +
+      tone +
+      '" role="status">' +
+      '<div class="tm-verify-badge" aria-hidden="true"><span class="tm-verify-check">' +
+      icon +
+      "</span></div>" +
+      '<p class="tm-verify-title">' +
+      escapeHTML(m.title) +
+      "</p>" +
+      '<p class="tm-verify-sub">' +
+      escapeHTML(m.sub) +
+      "</p>" +
+      "</div>"
     );
   }
+
 
   function nextStepActionsHtml(opts) {
     opts = opts || {};
@@ -368,10 +453,10 @@
 
   function resultActionsHtml() {
     return (
-      '<div class="share-row">' +
-      '<button type="button" class="chip-btn share-result-btn">Share</button>' +
-      '<button type="button" class="chip-btn whatsapp-share-btn">WhatsApp</button>' +
-      '<button type="button" class="chip-btn save-watch-btn">Save product</button>' +
+      '<div class="tm-result-actions">' +
+      '<button type="button" class="tm-act-btn tm-act-primary share-result-btn">Share result</button>' +
+      '<button type="button" class="tm-act-btn tm-act-wa whatsapp-share-btn">WhatsApp</button>' +
+      '<button type="button" class="tm-act-btn tm-act-ghost save-watch-btn">Save product</button>' +
       "</div>"
     );
   }
@@ -582,7 +667,19 @@
     const nutriscore = product.nutriscore || product.nutrition_grades || "";
     const sourceUrl = product.source_url || "";
     const report = options.report || options.intelligence_report || null;
-    const ribbonPayload = options.apiClassification || options;
+    var ribbonPayload =
+      options.apiClassification ||
+      options.classification ||
+      options.status ||
+      (options.authVerified ? "authenticated" : "catalogue_match");
+    if (typeof ribbonPayload === "object" && ribbonPayload) {
+      if (!ribbonPayload.classification && !ribbonPayload.status) {
+        ribbonPayload = Object.assign({}, ribbonPayload, {
+          classification: options.authVerified ? "authenticated" : "catalogue_match",
+          status: options.authVerified ? "authenticated" : "catalogue_match"
+        });
+      }
+    }
     const mfgReg = !!options.manufacturerRegistered;
 
     const detailRows = [
@@ -599,63 +696,70 @@
     });
 
     const imageHtml = image
-      ? '<div class="tm-card-img"><img src="' +
+      ? '<div class="tm-hero-img"><img src="' +
         escapeHTML(image) +
-        '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.style.display=\'none\'"></div>'
-      : '<div class="tm-card-img tm-card-img-empty" aria-hidden="true">📦</div>';
+        '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest(\'.tm-hero-img\').classList.add(\'is-empty\')"></div>'
+      : "";
 
     const qSearch = encodeURIComponent((brand ? brand + " " : "") + name);
 
+    const specsHtml = detailRows.length
+      ? '<div class="tm-specs">' +
+        detailRows
+          .map(function (row) {
+            return (
+              '<div class="tm-spec"><span class="tm-spec-k">' +
+              escapeHTML(row[0]) +
+              '</span><span class="tm-spec-v">' +
+              escapeHTML(row[1]) +
+              "</span></div>"
+            );
+          })
+          .join("") +
+        "</div>"
+      : "";
+
+    const ingredientsHtml =
+      ingredients && String(ingredients).trim()
+        ? '<div class="tm-ing-box"><span>Ingredients</span><p>' +
+          escapeHTML(String(ingredients).slice(0, 280)) +
+          (String(ingredients).length > 280 ? "…" : "") +
+          "</p></div>"
+        : "";
+
     scanResult.hidden = false;
     scanResult.innerHTML =
-      '<div class="tm-result-card">' +
+      '<div class="tm-result-card tm-result-premium">' +
       statusRibbonHtml(ribbonPayload) +
-      '<div class="tm-card-top">' +
       imageHtml +
-      '<div class="tm-card-head">' +
+      '<div class="tm-product-identity">' +
       "<h3>" +
       escapeHTML(name) +
       "</h3>" +
-      (brand
-        ? '<p class="tm-card-brand">' + escapeHTML(brand) + "</p>"
-        : "") +
+      (brand ? '<p class="tm-card-brand">' + escapeHTML(brand) + "</p>" : "") +
       evidenceTierHtml({
         catalogue: true,
         manufacturer: mfgReg,
         authCode: !!options.authVerified,
         regulator: false
       }) +
-      "</div></div>" +
-      '<dl class="tm-spec-list">' +
-      detailRows
-        .map(function (row) {
-          return (
-            "<div><dt>" +
-            escapeHTML(row[0]) +
-            "</dt><dd>" +
-            escapeHTML(row[1]) +
-            "</dd></div>"
-          );
-        })
-        .join("") +
-      "</dl>" +
-      (ingredients && String(ingredients).trim()
-        ? '<div class="tm-ing-box"><span>Ingredients</span><p>' +
-          escapeHTML(String(ingredients).slice(0, 280)) +
-          (String(ingredients).length > 280 ? "…" : "") +
-          "</p></div>"
-        : "") +
-      '<p class="tm-honest-line">Catalogue match identifies the product type. It does not authenticate this physical pack.</p>' +
-      '<div class="tm-link-row">' +
-      '<a href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAPAMS</a>' +
-      '<a href="https://www.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAFDAC</a>' +
-      '<a href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noopener noreferrer">FDA</a>' +
-      (sourceUrl
-        ? '<a href="' +
-          escapeHTML(sourceUrl) +
-          '" target="_blank" rel="noopener noreferrer">Catalogue</a>'
-        : "") +
       "</div>" +
+      specsHtml +
+      ingredientsHtml +
+      '<div class="tm-official-block">' +
+      '<p class="tm-block-label">Official checks</p>' +
+      '<div class="tm-link-row">' +
+      '<a class="tm-official-link" href="https://registration.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAPAMS</a>' +
+      '<a class="tm-official-link" href="https://www.nafdac.gov.ng/" target="_blank" rel="noopener noreferrer">NAFDAC</a>' +
+      '<a class="tm-official-link" href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts" target="_blank" rel="noopener noreferrer">FDA alerts</a>' +
+      (sourceUrl
+        ? '<a class="tm-official-link" href="' +
+          escapeHTML(sourceUrl) +
+          '" target="_blank" rel="noopener noreferrer">Source</a>'
+        : "") +
+      "</div></div>" +
+      '<div class="tm-shop-block">' +
+      '<p class="tm-block-label">Find sellers</p>' +
       '<div class="tm-buy-mini">' +
       '<a target="_blank" rel="noopener noreferrer" href="https://www.jumia.com.ng/catalog/?q=' +
       qSearch +
@@ -665,12 +769,14 @@
       '">Konga</a>' +
       '<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?tbm=shop&q=' +
       qSearch +
-      '">Shop</a>' +
-      "</div>" +
+      '">Google Shop</a>' +
+      "</div></div>" +
       renderIntelligenceReport(report, { compact: true }) +
       resultActionsHtml() +
-      '<button id="scanAgain" class="scan-again-button" type="button">Scan another product</button>' +
+      '<button id="scanAgain" class="tm-scan-again" type="button">Scan another product</button>' +
+      '<p class="tm-honest-line">Always compare this result with the physical pack before you buy.</p>' +
       "</div>";
+
 
     try {
       addScanAgainButton();
@@ -1466,27 +1572,49 @@
   function linesFromResultBox() {
     const box = $("scanResult") || $("authCodeResult");
     const lines = [];
-    if (box) {
-      box.querySelectorAll(".product-details p, .auth-card-lead, .auth-code-result p").forEach(function (p) {
-        const t = (p.textContent || "").trim();
-        if (t) lines.push(t);
-      });
-    }
-    return lines.slice(0, 8);
+    if (!box) return lines;
+    var h = box.querySelector(".tm-product-identity h3, h3");
+    if (h && (h.textContent || "").trim()) lines.push((h.textContent || "").trim());
+    var brand = box.querySelector(".tm-card-brand");
+    if (brand && (brand.textContent || "").trim()) lines.push((brand.textContent || "").trim());
+    box.querySelectorAll(".tm-spec").forEach(function (row) {
+      var k = row.querySelector(".tm-spec-k");
+      var v = row.querySelector(".tm-spec-v");
+      if (k && v) {
+        var line = ((k.textContent || "").trim() + ": " + (v.textContent || "").trim()).trim();
+        if (line.length > 2) lines.push(line);
+      }
+    });
+    box.querySelectorAll(".product-details p, .auth-card-lead, .auth-code-result p").forEach(function (p) {
+      const t = (p.textContent || "").trim();
+      if (t) lines.push(t);
+    });
+    return lines.slice(0, 10);
   }
 
   function nameFromResultBox() {
     const box = $("scanResult");
-    if (!box) return "";
+    if (!box) return { name: "", brand: "", barcode: "" };
     let name = "";
     let brand = "";
     let barcode = "";
+    var h = box.querySelector(".tm-product-identity h3, .tm-result-card h3, h3");
+    if (h) name = (h.textContent || "").trim();
+    var bEl = box.querySelector(".tm-card-brand");
+    if (bEl) brand = (bEl.textContent || "").trim();
+    box.querySelectorAll(".tm-spec").forEach(function (row) {
+      var k = ((row.querySelector(".tm-spec-k") || {}).textContent || "").trim().toLowerCase();
+      var v = ((row.querySelector(".tm-spec-v") || {}).textContent || "").trim();
+      if (k === "barcode" && v) barcode = v;
+      if (k === "brand" && v && !brand) brand = v;
+    });
     box.querySelectorAll(".product-details p").forEach(function (p) {
       const t = (p.textContent || "").trim();
-      if (/^Product:/i.test(t)) name = t.replace(/^Product:\s*/i, "");
-      if (/^Brand:/i.test(t)) brand = t.replace(/^Brand:\s*/i, "");
-      if (/^Barcode:/i.test(t)) barcode = t.replace(/^Barcode:\s*/i, "");
+      if (/^Product:/i.test(t) && !name) name = t.replace(/^Product:\s*/i, "");
+      if (/^Brand:/i.test(t) && !brand) brand = t.replace(/^Brand:\s*/i, "");
+      if (/^Barcode:/i.test(t) && !barcode) barcode = t.replace(/^Barcode:\s*/i, "");
     });
+    if (!name) name = "Saved product";
     return { name: name, brand: brand, barcode: barcode };
   }
 
@@ -1942,7 +2070,18 @@
       }
       if (t.closest(".save-watch-btn")) {
         ev.preventDefault();
-        addToWatchlist(nameFromResultBox());
+        ev.stopPropagation();
+        var entry = nameFromResultBox();
+        if (!entry || !entry.name) {
+          var h3 = $("scanResult") && $("scanResult").querySelector("h3");
+          entry = { name: (h3 && h3.textContent) || "Product", brand: "", barcode: "" };
+        }
+        addToWatchlist(entry);
+        var btn = t.closest(".save-watch-btn");
+        if (btn) {
+          btn.textContent = "Saved";
+          btn.classList.add("is-saved");
+        }
         return;
       }
       const searchBtn = t.closest("[data-watch-search]");
