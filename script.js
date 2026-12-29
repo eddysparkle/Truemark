@@ -56,9 +56,13 @@
       var out = [];
       for (var i = 0; i < list.length; i++) {
         var item = list[i] || {};
-        var key = historyDedupeKey(item);
-        if (seen[key]) continue;
-        seen[key] = 1;
+        var keys = historyKeys(item);
+        var dup = false;
+        for (var k = 0; k < keys.length; k++) {
+          if (seen[keys[k]]) { dup = true; break; }
+        }
+        if (dup) continue;
+        for (var k2 = 0; k2 < keys.length; k2++) seen[keys[k2]] = 1;
         out.push(item);
       }
       if (out.length !== list.length) {
@@ -76,15 +80,32 @@
     localStorage.setItem(HISTORY_KEY, JSON.stringify((list || []).slice(0, 40)));
   }
 
-  function historyDedupeKey(item) {
+  function isHistoryNoise(text) {
+    return /^(no catalogue match|no match|not found|not identified|product lookup unavailable|lookup unavailable|label text extracted|scanned|product scan)$/i.test(
+      String(text || "").trim()
+    );
+  }
+
+  function historyKeys(item) {
+    var keys = [];
     var bc = String((item && item.barcode) || "").trim().toLowerCase();
-    var nm = String((item && item.name) || "").trim().toLowerCase();
-    // Prefer barcode when it looks like a real GTIN/code
-    if (/^\d{8,14}$/.test(bc)) return "b:" + bc;
-    // Name-search entries often store the query in barcode field too
-    if (bc && !/^no |not |unavail/i.test(bc) && bc.length >= 2) return "q:" + bc;
-    if (nm) return "n:" + nm.replace(/\s+/g, " ");
-    return "id:" + String((item && item.id) || Math.random());
+    var nm = String((item && item.name) || "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (/^\d{8,14}$/.test(bc)) keys.push("b:" + bc);
+    if (bc && !isHistoryNoise(bc) && bc.length >= 2 && !/^\d{8,14}$/.test(bc)) {
+      keys.push("q:" + bc);
+    }
+    if (nm && !isHistoryNoise(nm) && nm.length >= 2) {
+      keys.push("n:" + nm);
+    }
+    if (!keys.length) {
+      keys.push("id:" + String((item && item.id) || Math.random()));
+    }
+    return keys;
+  }
+
+  // Back-compat single key (newest preferred key)
+  function historyDedupeKey(item) {
+    return historyKeys(item)[0];
   }
 
   function saveScan(identifier, name, method) {
@@ -97,9 +118,13 @@
         date: new Date().toLocaleString(),
         ts: Date.now()
       };
-      var key = historyDedupeKey(entry);
+      var newKeys = historyKeys(entry);
       var history = getHistory().filter(function (item) {
-        return historyDedupeKey(item) !== key;
+        var oldKeys = historyKeys(item);
+        for (var i = 0; i < newKeys.length; i++) {
+          if (oldKeys.indexOf(newKeys[i]) !== -1) return false;
+        }
+        return true;
       });
       history.unshift(entry);
       setHistory(history);
@@ -924,7 +949,12 @@
         searchByName(t);
       });
     });
-    saveScan(query, "No catalogue match found", "Search");
+    if ($("scannerStatus")) {
+      $("scannerStatus").textContent = "No catalogue match yet — try label photo or name.";
+    }
+    var q = String(query || "").trim();
+    // Store the query as both fields so reopen works; avoid status-as-name duplicates
+    saveScan(q, /^\d{8,14}$/.test(q) ? ("Barcode " + q) : q, "No match");
   }
 
   /* ---------- API lookups ---------- */
@@ -1041,6 +1071,9 @@
         }
       );
     } catch (e) {
+      if ($("scannerStatus")) {
+        $("scannerStatus").textContent = "Lookup finished.";
+      }
       showNotFound(barcode, e.message || "Product lookup unavailable");
     }
   }
