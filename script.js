@@ -2241,6 +2241,17 @@
       });
     });
 
+        if ($("seeAllCategories")) {
+      $("seeAllCategories").addEventListener("click", function () {
+        var more = $("categoryGridMore");
+        if (!more) return;
+        var open = more.hasAttribute("hidden");
+        if (open) more.removeAttribute("hidden");
+        else more.setAttribute("hidden", "");
+        $("seeAllCategories").textContent = open ? "Show less" : "See all";
+      });
+    }
+
     document.querySelectorAll(".category-card").forEach(function (card) {
       card.addEventListener("click", function () {
         const cat = (card.getAttribute("data-category") || "").trim();
