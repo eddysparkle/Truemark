@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '9.4.2';
+const VERSION = '9.5.0';
 /* TrueMark Worker RELEASE CANDIDATE 9.0.0
  * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
  * placeholder barcode rejection, scored search, POST /identify multi-method engine.
@@ -4139,19 +4139,239 @@ async function countAuthCodesThisMonth(db, businessId) {
   return Number(row?.c || 0);
 }
 
-async function listPlansRoute(env) {
+
+/* ========================================================================== */
+/* International subscription pricing (central config)                        */
+/* NGN amounts stay in subscription_plans (kobo). Other currencies use cents */
+/* (or pence). Admin can override via admin_settings key international_pricing*/
+/* PROPOSED defaults — confirm before treating as final commercial rates.     */
+/* ========================================================================== */
+
+const BILLING_CURRENCY_BY_COUNTRY = {
+  NG: 'NGN',
+  US: 'USD',
+  GB: 'GBP',
+  UK: 'GBP',
+  CA: 'CAD'
+};
+
+/** Currencies this Paystack integration will attempt to charge */
+const PAYSTACK_CHARGEABLE_CURRENCIES = ['NGN', 'USD'];
+
+/**
+ * Proposed international list prices (minor units: cents / pence).
+ * NGN continues to use subscription_plans.price_*_kobo from D1.
+ * Replace via admin_settings.international_pricing when approved.
+ */
+const DEFAULT_INTERNATIONAL_PRICING = {
+  USD: {
+    professional: { monthly: 1999, annual: 19900 }, // $19.99 / $199.00
+    business: { monthly: 4999, annual: 49900 } // $49.99 / $499.00
+  },
+  GBP: {
+    professional: { monthly: 1599, annual: 15900 }, // £15.99 / £159.00
+    business: { monthly: 3999, annual: 39900 } // £39.99 / £399.00
+  },
+  CAD: {
+    professional: { monthly: 2499, annual: 24900 }, // C$24.99 / C$249.00
+    business: { monthly: 6499, annual: 64900 } // C$64.99 / C$649.00
+  }
+};
+
+const CURRENCY_META = {
+  NGN: { symbol: '₦', name: 'Nigerian Naira', minor: 100, label: 'NGN' },
+  USD: { symbol: '$', name: 'US Dollar', minor: 100, label: 'USD' },
+  GBP: { symbol: '£', name: 'British Pound', minor: 100, label: 'GBP' },
+  CAD: { symbol: 'C$', name: 'Canadian Dollar', minor: 100, label: 'CAD' }
+};
+
+function normalizeCountryCode(code) {
+  const c = String(code || '').trim().toUpperCase();
+  if (!c) return '';
+  if (c === 'UK') return 'GB';
+  return c.slice(0, 2);
+}
+
+function currencyForCountry(countryCode) {
+  const cc = normalizeCountryCode(countryCode);
+  return BILLING_CURRENCY_BY_COUNTRY[cc] || 'USD';
+}
+
+function formatMoneyMinor(amountMinor, currency) {
+  const meta = CURRENCY_META[currency] || CURRENCY_META.USD;
+  const major = Number(amountMinor || 0) / (meta.minor || 100);
+  try {
+    return new Intl.NumberFormat('en', {
+      style: 'currency',
+      currency: currency === 'NGN' ? 'NGN' : currency,
+      minimumFractionDigits: 2
+    }).format(major);
+  } catch (_) {
+    return meta.symbol + major.toFixed(2);
+  }
+}
+
+async function loadInternationalPricing(env) {
+  const base = JSON.parse(JSON.stringify(DEFAULT_INTERNATIONAL_PRICING));
+  try {
+    if (!env.DB) return base;
+    await ensureBusinessTables(env.DB);
+    const row = await env.DB.prepare(
+      "SELECT value FROM admin_settings WHERE key = 'international_pricing' LIMIT 1"
+    ).first();
+    if (!row || !row.value) return base;
+    const parsed = JSON.parse(row.value);
+    if (!parsed || typeof parsed !== 'object') return base;
+    for (const cur of ['USD', 'GBP', 'CAD']) {
+      if (!parsed[cur]) continue;
+      base[cur] = base[cur] || {};
+      for (const plan of ['professional', 'business']) {
+        if (parsed[cur][plan]) {
+          base[cur][plan] = {
+            monthly: Number(parsed[cur][plan].monthly || base[cur][plan].monthly),
+            annual: Number(parsed[cur][plan].annual || base[cur][plan].annual)
+          };
+        }
+      }
+    }
+  } catch (_) {}
+  return base;
+}
+
+async function resolvePlanAmount(env, planRow, planCode, billingCycle, currency) {
+  const code = String(planCode || '').toLowerCase();
+  const cycle = billingCycle === 'annual' ? 'annual' : 'monthly';
+  const cur = String(currency || 'NGN').toUpperCase();
+
+  if (code === 'starter' || code === 'enterprise') {
+    return { amount_minor: 0, currency: cur, sourceable: false };
+  }
+
+  if (cur === 'NGN') {
+    const amount =
+      cycle === 'annual'
+        ? Number(planRow?.price_annual_kobo || 0)
+        : Number(planRow?.price_monthly_kobo || 0);
+    return {
+      amount_minor: amount,
+      currency: 'NGN',
+      chargeable: amount >= 10000,
+      source: 'subscription_plans'
+    };
+  }
+
+  const intl = await loadInternationalPricing(env);
+  const bucket = intl[cur] || intl.USD;
+  const planPrices = bucket[code];
+  if (!planPrices) {
+    return { amount_minor: 0, currency: cur, chargeable: false, source: 'missing' };
+  }
+  const amount = Number(planPrices[cycle] || 0);
+  return {
+    amount_minor: amount,
+    currency: cur,
+    chargeable: amount >= 50,
+    source: 'international_pricing',
+    proposed: true
+  };
+}
+
+function detectRequestCountry(request) {
+  try {
+    const cf = request.cf || {};
+    if (cf.country) return normalizeCountryCode(cf.country);
+  } catch (_) {}
+  const header =
+    request.headers.get('cf-ipcountry') ||
+    request.headers.get('x-vercel-ip-country') ||
+    request.headers.get('x-country-code') ||
+    '';
+  return normalizeCountryCode(header);
+}
+
+async function ensureBillingColumns(db) {
+  // Backward-compatible optional columns on businesses
+  const alters = [
+    'ALTER TABLE businesses ADD COLUMN billing_country TEXT NOT NULL DEFAULT \'\'',
+    'ALTER TABLE businesses ADD COLUMN billing_currency TEXT NOT NULL DEFAULT \'\''
+  ];
+  for (const sql of alters) {
+    try {
+      await db.prepare(sql).run();
+    } catch (_) {
+      // column may already exist
+    }
+  }
+}
+
+async function businessGeoRoute(request, env) {
+  const detected = detectRequestCountry(request) || 'US';
+  const currency = currencyForCountry(detected);
+  return jsonResponse({
+    success: true,
+    detected_country: detected,
+    recommended_currency: currency,
+    chargeable_currencies: PAYSTACK_CHARGEABLE_CURRENCIES,
+    display_currencies: ['NGN', 'USD', 'GBP', 'CAD'],
+    note: 'IP/CF detection is a hint only. Manufacturers can override country in the dashboard.'
+  });
+}
+
+async function listPlansRoute(env, request) {
   const db = requireDatabase(env);
   await ensureBusinessTables(db);
+  await ensureBillingColumns(db);
+  const url = request && request.url ? new URL(request.url) : null;
+  let currency = clean((url && url.searchParams.get('currency')) || 'NGN', 8).toUpperCase();
+  if (!CURRENCY_META[currency]) currency = 'NGN';
+  const country = normalizeCountryCode(
+    (url && url.searchParams.get('country')) || detectRequestCountry(request || { headers: new Headers(), cf: {} })
+  );
+
   const { results } = await db.prepare(
     'SELECT * FROM subscription_plans WHERE active = 1 AND is_public = 1 ORDER BY sort_order ASC'
   ).all();
+
+  const plans = [];
+  for (const row of results || []) {
+    const code = String(row.code || '').toLowerCase();
+    const monthly = await resolvePlanAmount(env, row, code, 'monthly', currency);
+    const annual = await resolvePlanAmount(env, row, code, 'annual', currency);
+    plans.push({
+      ...row,
+      code,
+      display_currency: currency,
+      price_monthly_minor: monthly.amount_minor,
+      price_annual_minor: annual.amount_minor,
+      // legacy fields for NGN UI
+      price_monthly_kobo: currency === 'NGN' ? Number(row.price_monthly_kobo || 0) : monthly.amount_minor,
+      price_annual_kobo: currency === 'NGN' ? Number(row.price_annual_kobo || 0) : annual.amount_minor,
+      currency: currency,
+      formatted_monthly: formatMoneyMinor(monthly.amount_minor, currency),
+      formatted_annual: formatMoneyMinor(annual.amount_minor, currency),
+      paystack_chargeable: PAYSTACK_CHARGEABLE_CURRENCIES.includes(currency),
+      pricing_source: monthly.source,
+      pricing_note:
+        currency === 'NGN'
+          ? 'Nigerian list price (kobo in database).'
+          : 'International list price from central config (confirm commercial rates before launch).'
+    });
+  }
+
   return jsonResponse({
     success: true,
-    plans: results || [],
+    currency,
+    country: country || '',
+    chargeable_currencies: PAYSTACK_CHARGEABLE_CURRENCIES,
+    plans,
     disclaimer:
-      'Paid plans unlock manufacturer tools only. They never buy favourable authenticity results or suppress safety reports.'
+      'Paid plans unlock manufacturer tools only. They never buy favourable authenticity results or suppress safety reports.',
+    pricing_disclaimer:
+      'International USD/GBP/CAD figures are proposed defaults until you confirm final rates. NGN prices are unchanged.'
   });
 }
+
+
 
 async function registerBusinessRoute(request, env) {
   const user = await requireUser(request, env);
@@ -4670,11 +4890,61 @@ async function initiatePaystackPaymentRoute(request, env) {
     }, 400);
   }
 
-  const amount =
-    billing_cycle === 'annual'
-      ? Number(plan.price_annual_kobo)
-      : Number(plan.price_monthly_kobo);
-  if (!amount || amount < 10000) {
+  await ensureBillingColumns(db);
+
+  // Country / currency: prefer explicit body, then saved business preference, then CF detect
+  let billing_country = normalizeCountryCode(
+    body.billing_country || body.country || business.billing_country || detectRequestCountry(request)
+  );
+  let currency = clean(body.currency || body.billing_currency || business.billing_currency || '', 8).toUpperCase();
+  if (!CURRENCY_META[currency]) {
+    currency = currencyForCountry(billing_country || 'US');
+  }
+  if (!billing_country) {
+    billing_country = currency === 'NGN' ? 'NG' : currency === 'GBP' ? 'GB' : currency === 'CAD' ? 'CA' : 'US';
+  }
+
+  // Persist preference (non-destructive)
+  try {
+    await db.prepare(
+      'UPDATE businesses SET billing_country = ?, billing_currency = ?, updated_at = ? WHERE id = ?'
+    ).bind(billing_country, currency, isoNow(), business.id).run();
+  } catch (_) {}
+
+  const priced = await resolvePlanAmount(env, plan, plan_code, billing_cycle, currency);
+  const amount = Number(priced.amount_minor || 0);
+
+  if (!priced.chargeable || !amount) {
+    return jsonResponse({
+      success: false,
+      error: 'Plan amount is not configured for this currency.',
+      currency,
+      plan_code
+    }, 400);
+  }
+
+  // Never silently switch currency if Paystack cannot charge it
+  if (!PAYSTACK_CHARGEABLE_CURRENCIES.includes(currency)) {
+    return jsonResponse({
+      success: false,
+      error:
+        currency +
+        ' cannot be charged through the current Paystack configuration. Choose NGN or USD, or contact TrueMark for an invoice in ' +
+        currency +
+        '.',
+      currency,
+      amount_minor: amount,
+      formatted: formatMoneyMinor(amount, currency),
+      alternatives: PAYSTACK_CHARGEABLE_CURRENCIES,
+      paystack_chargeable: false
+    }, 400);
+  }
+
+  // NGN minimum ₦100; USD minimum typically $0.50
+  if (currency === 'NGN' && amount < 10000) {
+    return jsonResponse({ success: false, error: 'Plan amount is not configured.' }, 400);
+  }
+  if (currency === 'USD' && amount < 50) {
     return jsonResponse({ success: false, error: 'Plan amount is not configured.' }, 400);
   }
 
@@ -4686,15 +4956,21 @@ async function initiatePaystackPaymentRoute(request, env) {
     INSERT INTO payments (
       id, business_id, subscription_id, provider, provider_reference,
       amount_kobo, currency, status, plan_code, billing_cycle, raw_json, created_at
-    ) VALUES (?, ?, NULL, 'paystack', ?, ?, ?, 'pending', ?, ?, '', ?)
+    ) VALUES (?, ?, NULL, 'paystack', ?, ?, ?, 'pending', ?, ?, ?, ?)
   `).bind(
     paymentId,
     business.id,
     reference,
     amount,
-    plan.currency || 'NGN',
+    currency,
     plan_code,
     billing_cycle,
+    JSON.stringify({
+      billing_country,
+      currency,
+      amount_minor: amount,
+      pricing_source: priced.source
+    }),
     now
   ).run();
 
@@ -4707,14 +4983,16 @@ async function initiatePaystackPaymentRoute(request, env) {
     body: JSON.stringify({
       email: business.email || user.email,
       amount,
-      currency: plan.currency || 'NGN',
+      currency,
       reference,
       callback_url: clean(body.callback_url || 'https://eddysparkle.github.io/Truemark/business.html', 500),
       metadata: {
         business_id: business.id,
         plan_code,
         billing_cycle,
-        payment_id: paymentId
+        payment_id: paymentId,
+        billing_country,
+        currency
       }
     })
   });
@@ -4723,7 +5001,14 @@ async function initiatePaystackPaymentRoute(request, env) {
   if (!initRes.ok || !initData.status) {
     return jsonResponse({
       success: false,
-      error: initData.message || 'Paystack initialize failed.'
+      error: initData.message || 'Paystack initialize failed.',
+      currency,
+      amount_minor: amount,
+      paystack_message: initData.message || null,
+      hint:
+        currency === 'USD'
+          ? 'Your Paystack business may need USD enabled. NGN checkout still works.'
+          : null
     }, 502);
   }
 
@@ -4733,7 +5018,10 @@ async function initiatePaystackPaymentRoute(request, env) {
     access_code: initData.data.access_code,
     reference,
     amount_kobo: amount,
-    currency: plan.currency || 'NGN',
+    amount_minor: amount,
+    currency,
+    billing_country,
+    formatted: formatMoneyMinor(amount, currency),
     note: 'Subscription activates only after Paystack webhook or server-side verify succeeds.'
   });
 }
@@ -5842,9 +6130,71 @@ if (path.startsWith('/products/barcode/') && method === 'GET') {
 
   
   // ---- B2B / billing / admin ----
-  if (path === '/business/plans' && method === 'GET') {
-    return listPlansRoute(env);
+    if (path === '/business/plans' && method === 'GET') {
+    return listPlansRoute(env, request);
   }
+  if (path === '/business/geo' && method === 'GET') {
+    return businessGeoRoute(request, env);
+  }
+  if (path === '/business/billing-preference' && method === 'POST') {
+    try {
+      const user = await requireUser(request, env);
+      const db = requireDatabase(env);
+      await ensureBusinessTables(db);
+      await ensureBillingColumns(db);
+      const business = await getBusinessForUser(db, user.id);
+      if (!business) return jsonResponse({ success: false, error: 'Register a business first.' }, 400);
+      const body = await readJson(request);
+      const country = normalizeCountryCode(body.country || body.billing_country || '');
+      let currency = clean(body.currency || body.billing_currency || '', 8).toUpperCase();
+      if (!CURRENCY_META[currency]) currency = currencyForCountry(country || 'US');
+      await db.prepare(
+        'UPDATE businesses SET billing_country = ?, billing_currency = ?, updated_at = ? WHERE id = ?'
+      ).bind(country, currency, isoNow(), business.id).run();
+      return jsonResponse({ success: true, billing_country: country, billing_currency: currency });
+    } catch (e) {
+      if (errorMessage(e) === 'AUTH_REQUIRED') return jsonResponse({ success: false, error: 'Sign in required' }, 401);
+      throw e;
+    }
+  }
+  if (path === '/admin/pricing' && method === 'GET') {
+    try {
+      await requireAdmin(request, env);
+      const pricing = await loadInternationalPricing(env);
+      return jsonResponse({
+        success: true,
+        international_pricing: pricing,
+        defaults: DEFAULT_INTERNATIONAL_PRICING,
+        chargeable_currencies: PAYSTACK_CHARGEABLE_CURRENCIES,
+        note: 'NGN prices remain in subscription_plans table (kobo).'
+      });
+    } catch (e) {
+      if (errorMessage(e) === 'AUTH_REQUIRED' || errorMessage(e) === 'ADMIN_REQUIRED') {
+        return jsonResponse({ success: false, error: 'Admin only' }, 403);
+      }
+      throw e;
+    }
+  }
+  if (path === '/admin/pricing' && method === 'PUT') {
+    try {
+      await requireAdmin(request, env);
+      const db = requireDatabase(env);
+      await ensureBusinessTables(db);
+      const body = await readJson(request);
+      const pricing = body.international_pricing || body.pricing || body;
+      await db.prepare(
+        `INSERT INTO admin_settings (key, value, updated_at) VALUES ('international_pricing', ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+      ).bind(JSON.stringify(pricing), isoNow()).run();
+      return jsonResponse({ success: true, international_pricing: pricing });
+    } catch (e) {
+      if (errorMessage(e) === 'AUTH_REQUIRED' || errorMessage(e) === 'ADMIN_REQUIRED') {
+        return jsonResponse({ success: false, error: 'Admin only' }, 403);
+      }
+      throw e;
+    }
+  }
+
   if (path === '/business/register' && method === 'POST') {
     try { return await registerBusinessRoute(request, env); }
     catch (e) {
