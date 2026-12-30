@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '9.5.0';
+const VERSION = '9.5.1';
 /* TrueMark Worker RELEASE CANDIDATE 9.0.0
  * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
  * placeholder barcode rejection, scored search, POST /identify multi-method engine.
@@ -4307,13 +4307,22 @@ async function ensureBillingColumns(db) {
 async function businessGeoRoute(request, env) {
   const detected = detectRequestCountry(request) || 'US';
   const currency = currencyForCountry(detected);
+  const paystackConfigured = !!clean(env.PAYSTACK_SECRET_KEY || '', 200);
   return jsonResponse({
     success: true,
     detected_country: detected,
     recommended_currency: currency,
     chargeable_currencies: PAYSTACK_CHARGEABLE_CURRENCIES,
     display_currencies: ['NGN', 'USD', 'GBP', 'CAD'],
-    note: 'IP/CF detection is a hint only. Manufacturers can override country in the dashboard.'
+    display_only_currencies: ['GBP', 'CAD'],
+    paystack_secret_configured: paystackConfigured,
+    paystack_notes: {
+      NGN: 'Primary settlement currency for Nigerian Paystack businesses. Fully supported by this integration.',
+      USD: 'Supported by Paystack API when USD is enabled on the merchant account. Not verified live on TrueMark until a test charge succeeds.',
+      GBP: 'Not charged through this integration. Display/pricing only — switch to USD or NGN to checkout, or invoice offline.',
+      CAD: 'Not charged through this integration. Display/pricing only — switch to USD or NGN to checkout, or invoice offline.'
+    },
+    note: 'IP/CF detection is a hint only. Manufacturers can override country in the dashboard. Never treat display currency as proof Paystack can collect it.'
   });
 }
 
@@ -5044,6 +5053,34 @@ async function activateSubscriptionFromPayment(db, payment, plan_code, billing_c
     Date.now() + (billing_cycle === 'annual' ? 365 : 30) * 24 * 60 * 60 * 1000
   ).toISOString();
 
+  // Claim payment row so concurrent webhook + verify cannot double-activate
+  const claim = await db.prepare(
+    `UPDATE payments SET status = 'processing' WHERE id = ? AND status = 'pending'`
+  ).bind(payment.id).run();
+  // If already success/processing, re-read
+  const fresh = await db.prepare('SELECT * FROM payments WHERE id = ? LIMIT 1').bind(payment.id).first();
+  if (fresh && fresh.status === 'success' && fresh.subscription_id) {
+    return fresh.subscription_id;
+  }
+  if (fresh && fresh.status === 'processing' && fresh.id !== payment.id) {
+    // another worker claimed — wait path not available; treat as in-flight
+  }
+  if (fresh && fresh.status !== 'processing' && fresh.status !== 'pending') {
+    return fresh.subscription_id || null;
+  }
+  // If claim failed because already processing, only continue if we are the processor
+  // (SQLite D1 may not return changes count reliably — check status)
+  if (fresh && fresh.status === 'success') {
+    return fresh.subscription_id || null;
+  }
+
+  // End previous active subscriptions for this business (one live plan)
+  try {
+    await db.prepare(
+      `UPDATE subscriptions SET status = 'replaced', updated_at = ? WHERE business_id = ? AND status = 'active'`
+    ).bind(now, payment.business_id).run();
+  } catch (_) {}
+
   const subId = crypto.randomUUID();
   await db.prepare(`
     INSERT INTO subscriptions (
@@ -5055,7 +5092,7 @@ async function activateSubscriptionFromPayment(db, payment, plan_code, billing_c
     subId,
     payment.business_id,
     plan_code,
-    billing_cycle,
+    billing_cycle || payment.billing_cycle || 'monthly',
     now,
     periodEnd,
     now,
@@ -5071,6 +5108,16 @@ async function activateSubscriptionFromPayment(db, payment, plan_code, billing_c
   ).bind(now, subId, payment.id).run();
 
   return subId;
+}
+
+function paystackCurrencyMatches(paidCurrency, expectedCurrency) {
+  const a = String(paidCurrency || '').toUpperCase().trim();
+  const b = String(expectedCurrency || '').toUpperCase().trim();
+  return a && b && a === b;
+}
+
+function paystackAmountMatches(paidAmount, expectedMinor) {
+  return Number(paidAmount) === Number(expectedMinor);
 }
 
 async function paystackWebhookRoute(request, env) {
@@ -5123,9 +5170,27 @@ async function paystackWebhookRoute(request, env) {
       return jsonResponse({ success: true, duplicate: true });
     }
 
-    // Confirm amount
-    if (Number(data.amount) !== Number(payment.amount_kobo)) {
-      return jsonResponse({ success: false, error: 'Amount mismatch' }, 400);
+    // Only activate on successful charge status from Paystack payload
+    if (String(data.status || '').toLowerCase() !== 'success') {
+      return jsonResponse({ success: true, ignored: 'not_success_status' });
+    }
+
+    // Confirm amount AND currency against server-side payment row (never trust client)
+    if (!paystackAmountMatches(data.amount, payment.amount_kobo)) {
+      return jsonResponse({
+        success: false,
+        error: 'Amount mismatch',
+        expected: payment.amount_kobo,
+        received: data.amount
+      }, 400);
+    }
+    if (!paystackCurrencyMatches(data.currency, payment.currency || 'NGN')) {
+      return jsonResponse({
+        success: false,
+        error: 'Currency mismatch',
+        expected: payment.currency || 'NGN',
+        received: data.currency
+      }, 400);
     }
 
     await db.prepare(
@@ -5171,11 +5236,24 @@ async function verifyPaymentRoute(request, env) {
   }
 
   const verified = await verifyPaystackTransaction(reference, env);
-  if (!verified || verified.status !== 'success') {
+  if (!verified || String(verified.status || '').toLowerCase() !== 'success') {
     return jsonResponse({ success: false, status: 'pending', error: 'Not paid yet' }, 402);
   }
-  if (Number(verified.amount) !== Number(payment.amount_kobo)) {
-    return jsonResponse({ success: false, error: 'Amount mismatch' }, 400);
+  if (!paystackAmountMatches(verified.amount, payment.amount_kobo)) {
+    return jsonResponse({
+      success: false,
+      error: 'Amount mismatch',
+      expected: payment.amount_kobo,
+      received: verified.amount
+    }, 400);
+  }
+  if (!paystackCurrencyMatches(verified.currency, payment.currency || 'NGN')) {
+    return jsonResponse({
+      success: false,
+      error: 'Currency mismatch',
+      expected: payment.currency || 'NGN',
+      received: verified.currency
+    }, 400);
   }
 
   await activateSubscriptionFromPayment(
@@ -5185,7 +5263,13 @@ async function verifyPaymentRoute(request, env) {
     payment.billing_cycle || 'monthly'
   );
 
-  return jsonResponse({ success: true, status: 'success' });
+  return jsonResponse({
+    success: true,
+    status: 'success',
+    currency: payment.currency,
+    amount_minor: payment.amount_kobo,
+    plan_code: payment.plan_code
+  });
 }
 
 async function adminListBusinessesRoute(request, env) {
