@@ -389,6 +389,53 @@
       color: #fff; border-radius: 22px; padding: 22px 20px;
       box-shadow: var(--shadow); margin-bottom: 18px;
     }
+
+    .hero-eyebrow {
+      margin: 0 0 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      opacity: 0.85;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(1.35rem, 4.5vw, 1.7rem);
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      font-weight: 800;
+    }
+    .hero p {
+      margin: 0;
+      opacity: 0.94;
+      font-size: 0.92rem;
+      line-height: 1.55;
+      max-width: 48ch;
+    }
+    .stat {
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .stat:hover {
+      border-color: #b7dccb;
+      box-shadow: 0 10px 28px rgba(11, 110, 79, 0.08);
+    }
+    .card {
+      border-radius: 18px !important;
+    }
+    .section-title h2,
+    .card h2 {
+      letter-spacing: -0.02em;
+    }
+    body {
+      -webkit-font-smoothing: antialiased;
+    }
+    .shell {
+      max-width: 920px;
+    }
+    .topbar {
+      border-bottom-color: rgba(11, 110, 79, 0.08);
+    }
+
     .hero h1 { margin: 0 0 6px; font-size: 1.45rem; letter-spacing: -0.02em; }
     .hero p { margin: 0; opacity: 0.92; font-size: 0.9rem; line-height: 1.5; max-width: 52ch; }
     .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
@@ -988,6 +1035,48 @@
       line-height: 1.25;
       color: #102820;
     }
+    .billing-locale-bar {
+      display: grid;
+      gap: 10px;
+      margin: 0 0 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid #dcece4;
+      background: #f7fbf9;
+    }
+    @media (min-width: 560px) {
+      .billing-locale-bar { grid-template-columns: 1.2fr 1fr; align-items: end; }
+    }
+    .billing-locale-field label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #5a7266;
+      margin-bottom: 6px;
+    }
+    .billing-locale-field select {
+      width: 100%;
+      border: 1px solid #cfe0d7;
+      border-radius: 12px;
+      padding: 11px 12px;
+      font: inherit;
+      background: #fff;
+      color: #10261c;
+    }
+    .billing-locale-line {
+      margin: 0 0 4px;
+      font-size: 0.88rem;
+      color: #3d5a4c;
+    }
+    .billing-locale-line strong { color: #0b6e4f; font-size: 1rem; }
+    .billing-locale-hint {
+      margin: 0;
+      font-size: 0.75rem;
+      line-height: 1.4;
+      color: #6a7f74;
+    }
     .billing-toggle-wrap {
       display: flex;
       align-items: center;
@@ -1337,6 +1426,48 @@
       color: #102820;
       margin-bottom: 2px;
     }
+    .billing-locale-bar {
+      display: grid;
+      gap: 10px;
+      margin: 0 0 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid #dcece4;
+      background: #f7fbf9;
+    }
+    @media (min-width: 560px) {
+      .billing-locale-bar { grid-template-columns: 1.2fr 1fr; align-items: end; }
+    }
+    .billing-locale-field label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #5a7266;
+      margin-bottom: 6px;
+    }
+    .billing-locale-field select {
+      width: 100%;
+      border: 1px solid #cfe0d7;
+      border-radius: 12px;
+      padding: 11px 12px;
+      font: inherit;
+      background: #fff;
+      color: #10261c;
+    }
+    .billing-locale-line {
+      margin: 0 0 4px;
+      font-size: 0.88rem;
+      color: #3d5a4c;
+    }
+    .billing-locale-line strong { color: #0b6e4f; font-size: 1rem; }
+    .billing-locale-hint {
+      margin: 0;
+      font-size: 0.75rem;
+      line-height: 1.4;
+      color: #6a7f74;
+    }
     .billing-toggle-wrap {
       display: none !important;
     }
@@ -1523,6 +1654,48 @@
 
   
     /* Old switch hidden — segmented tabs are the billing UI */
+    .billing-locale-bar {
+      display: grid;
+      gap: 10px;
+      margin: 0 0 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid #dcece4;
+      background: #f7fbf9;
+    }
+    @media (min-width: 560px) {
+      .billing-locale-bar { grid-template-columns: 1.2fr 1fr; align-items: end; }
+    }
+    .billing-locale-field label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #5a7266;
+      margin-bottom: 6px;
+    }
+    .billing-locale-field select {
+      width: 100%;
+      border: 1px solid #cfe0d7;
+      border-radius: 12px;
+      padding: 11px 12px;
+      font: inherit;
+      background: #fff;
+      color: #10261c;
+    }
+    .billing-locale-line {
+      margin: 0 0 4px;
+      font-size: 0.88rem;
+      color: #3d5a4c;
+    }
+    .billing-locale-line strong { color: #0b6e4f; font-size: 1rem; }
+    .billing-locale-hint {
+      margin: 0;
+      font-size: 0.75rem;
+      line-height: 1.4;
+      color: #6a7f74;
+    }
     .billing-toggle-wrap {
       display: none !important;
     }
@@ -1556,10 +1729,11 @@
     </header>
 
     <section class="hero">
-      <h1>Manufacturer dashboard</h1>
+      <p class="hero-eyebrow">TrueMark for manufacturers</p>
+      <h1>Protect your products. Grow trust at the shelf.</h1>
       <p>
-        Register your company, list products, and unlock analytics and brand-protection tools that help you reduce losses from counterfeits and protect legitimate sales.
-        Paid plans never buy a genuine stamp or hide safety reports.
+        List products, monitor scans, and issue pack authentication codes.
+        Shoppers still get free safety checks — paid plans never buy a “genuine” badge.
       </p>
       <div class="hero-meta">
         <span class="hero-chip" id="heroAccount">Account: checking…</span>
@@ -1595,7 +1769,7 @@
     <!-- ===== ROI & VALUE (Step 1) ===== -->
     <div class="card" id="roiCard" style="margin-top:14px;border-color:#9fd6bf;background:linear-gradient(180deg,#f3fbf7 0%,#ffffff 100%);">
       <div class="section-title" style="margin-bottom:10px;">
-        <h2 style="margin:0;font-size:1.1rem;color:var(--green);">Why manufacturers register — measurable value</h2>
+        <h2 style="margin:0;font-size:1.1rem;color:var(--green);">Why brands use TrueMark Business</h2>
       </div>
       <p class="hint" style="margin:0 0 14px;">
         TrueMark helps legitimate brands save money by catching problems earlier and making genuine products easier for shoppers to find. Registration improves the database for everyone.
@@ -1743,6 +1917,23 @@
         
       <h2 class="plans-section-title">Choose Your Plan</h2>
       <p class="plans-section-sub">Unlock manufacturer tools for product listings, pack codes and scan insight. Paid plans never buy a “genuine” badge.</p>
+
+      <div class="billing-locale-bar" id="billingLocaleBar">
+        <div class="billing-locale-field">
+          <label for="billingCountry">Billing country</label>
+          <select id="billingCountry">
+            <option value="NG">Nigeria (₦ NGN)</option>
+            <option value="US">United States ($ USD)</option>
+            <option value="GB">United Kingdom (£ GBP)</option>
+            <option value="CA">Canada (C$ CAD)</option>
+            <option value="OTHER">Other countries ($ USD)</option>
+          </select>
+        </div>
+        <div class="billing-locale-meta">
+          <p class="billing-locale-line"><span>Currency</span> <strong id="billingCurrencyLabel">NGN</strong></p>
+          <p class="billing-locale-hint" id="billingLocaleHint">Prices follow your billing country. You can change this anytime.</p>
+        </div>
+      </div>
 
       <select id="billingCycle" hidden aria-hidden="true"><option value="monthly" selected>Monthly</option><option value="annual">Annual</option></select>
       <div class="billing-seg" role="tablist" aria-label="Billing cycle">
@@ -2363,6 +2554,67 @@
   }
 
   var selectedPlanCode = "professional";
+  var billingCountry = localStorage.getItem("tm_billing_country") || "";
+  var billingCurrency = localStorage.getItem("tm_billing_currency") || "";
+
+  function currencyForCountryCode(cc) {
+    cc = String(cc || "").toUpperCase();
+    if (cc === "NG") return "NGN";
+    if (cc === "GB" || cc === "UK") return "GBP";
+    if (cc === "CA") return "CAD";
+    if (cc === "US") return "USD";
+    return "USD";
+  }
+
+  function formatPlanMoney(plan, cycle) {
+    cycle = cycle || "monthly";
+    var cur = (plan && (plan.display_currency || plan.currency)) || billingCurrency || "NGN";
+    if (plan && plan.formatted_monthly && cycle === "monthly") return plan.formatted_monthly;
+    if (plan && plan.formatted_annual && cycle === "annual") return plan.formatted_annual;
+    var minor =
+      cycle === "annual"
+        ? Number(plan.price_annual_minor != null ? plan.price_annual_minor : plan.price_annual_kobo || 0)
+        : Number(plan.price_monthly_minor != null ? plan.price_monthly_minor : plan.price_monthly_kobo || 0);
+    var major = minor / 100;
+    try {
+      return new Intl.NumberFormat("en", { style: "currency", currency: cur === "NGN" ? "NGN" : cur }).format(major);
+    } catch (e) {
+      var sym = cur === "NGN" ? "₦" : cur === "GBP" ? "£" : cur === "CAD" ? "C$" : "$";
+      return sym + major.toLocaleString(undefined, { minimumFractionDigits: 2 });
+    }
+  }
+
+  function applyLocaleLabels() {
+    if ($("billingCurrencyLabel")) $("billingCurrencyLabel").textContent = billingCurrency || "—";
+    var hint = $("billingLocaleHint");
+    if (hint) {
+      if (billingCurrency === "GBP" || billingCurrency === "CAD") {
+        hint.textContent =
+          "Prices shown in " +
+          billingCurrency +
+          ". Checkout through Paystack currently supports NGN and USD — you will be asked to switch if needed.";
+      } else if (billingCurrency === "USD") {
+        hint.textContent = "USD checkout requires USD enabled on the Paystack account. NGN checkout remains available.";
+      } else {
+        hint.textContent = "Nigerian naira pricing (unchanged). Paystack NGN checkout.";
+      }
+    }
+    if ($("billingCountry") && billingCountry) {
+      var val = billingCountry === "GB" ? "GB" : billingCountry;
+      if (val !== "NG" && val !== "US" && val !== "GB" && val !== "CA") val = "OTHER";
+      $("billingCountry").value = val;
+    }
+  }
+
+  async function initBillingLocale() {
+    try {
+      var geo = await fetch(API.replace(/\/business.*/, "") + "/business/geo").then(function (r) {
+        return r.json();
+      }).catch(function () { return null; });
+      // API helper uses relative paths — use api if available after definition
+    } catch (e) {}
+  }
+
 
   const PLAN_FEATURES = {
     starter: {
@@ -2453,29 +2705,30 @@
       selectable: code !== "starter" && code !== "enterprise"
     };
     const cycle = ($("billingCycle") && $("billingCycle").value) || "monthly";
-    const monthly = Number(plan.price_monthly_kobo || 0) / 100;
-    const annual = Number(plan.price_annual_kobo || 0) / 100;
+    const monthly = Number(plan.price_monthly_minor != null ? plan.price_monthly_minor : plan.price_monthly_kobo || 0) / 100;
+    const annual = Number(plan.price_annual_minor != null ? plan.price_annual_minor : plan.price_annual_kobo || 0) / 100;
     let priceLabel = "Custom";
     let periodLabel = "";
     let annualNote = "";
     if (code === "starter") {
-      priceLabel = "₦0";
+      priceLabel = formatPlanMoney(plan, "monthly");
+      if ((plan.display_currency || billingCurrency) === "NGN") priceLabel = "₦0";
       periodLabel = "forever";
     } else if (code === "enterprise") {
       priceLabel = "Custom";
       periodLabel = "";
     } else if (cycle === "annual" && annual > 0) {
-      priceLabel = "₦" + annual.toLocaleString();
+      priceLabel = formatPlanMoney(plan, "annual");
       periodLabel = "/ year";
       if (monthly > 0) {
         const save = Math.max(0, Math.round((1 - annual / (monthly * 12)) * 100));
         annualNote = save > 0 ? ("Save ~" + save + "% vs monthly") : "Billed once a year";
       }
     } else if (monthly > 0) {
-      priceLabel = "₦" + monthly.toLocaleString();
+      priceLabel = formatPlanMoney(plan, "monthly");
       periodLabel = "/ month";
       if (annual > 0) {
-        annualNote = "or ₦" + annual.toLocaleString() + "/year";
+        annualNote = "or " + formatPlanMoney(plan, "annual") + "/year";
       }
     }
 
@@ -2532,9 +2785,32 @@
 
   async function loadPlans() {
     try {
-      const data = await api("/business/plans");
+      if (!billingCountry || !billingCurrency) {
+        try {
+          const geo = await api("/business/geo");
+          if (geo && geo.detected_country) {
+            if (!billingCountry) billingCountry = geo.detected_country;
+            if (!billingCurrency) billingCurrency = geo.recommended_currency || currencyForCountryCode(billingCountry);
+            localStorage.setItem("tm_billing_country", billingCountry);
+            localStorage.setItem("tm_billing_currency", billingCurrency);
+          }
+        } catch (ge) {}
+      }
+      if (!billingCurrency) billingCurrency = currencyForCountryCode(billingCountry || "NG");
+      applyLocaleLabels();
+      const data = await api(
+        "/business/plans?currency=" +
+          encodeURIComponent(billingCurrency || "NGN") +
+          "&country=" +
+          encodeURIComponent(billingCountry || "")
+      );
       const plans = data.plans || [];
       window.__truemarkPlans = plans;
+      window.__truemarkPricingMeta = {
+        currency: data.currency,
+        chargeable: data.chargeable_currencies,
+        disclaimer: data.pricing_disclaimer
+      };
       if (!plans.length) {
         if ($("planFeatured")) $("planFeatured").innerHTML = '<p class="msg">No plans available.</p>';
         return;
@@ -2619,15 +2895,17 @@
       selectable: code !== "starter" && code !== "enterprise"
     };
     var cycle = currentCycle();
-    var monthly = Number(plan.price_monthly_kobo || 0) / 100;
-    var annual = Number(plan.price_annual_kobo || 0) / 100;
+    var monthly = Number(plan.price_monthly_minor != null ? plan.price_monthly_minor : plan.price_monthly_kobo || 0) / 100;
+    var annual = Number(plan.price_annual_minor != null ? plan.price_annual_minor : plan.price_annual_kobo || 0) / 100;
+    var cur = plan.display_currency || plan.currency || billingCurrency || "NGN";
 
     var wasHtml = "";
     var nowLabel = "Custom";
     var equiv = "";
     var payType = "";
     if (code === "starter") {
-      nowLabel = "₦0";
+      nowLabel = formatPlanMoney({ currency: cur, price_monthly_minor: 0, formatted_monthly: cur === "NGN" ? "₦0.00" : "$0.00" }, "monthly");
+      if (cur === "NGN") nowLabel = "₦0";
       equiv = "Free forever";
       payType = "FREE";
     } else if (code === "enterprise") {
@@ -2639,11 +2917,11 @@
       if (full > annual) {
         wasHtml = '<p class="pf-was">₦' + full.toLocaleString() + "</p>";
       }
-      nowLabel = "₦" + annual.toLocaleString();
+      nowLabel = formatPlanMoney(plan, "annual");
       equiv = '= Just <u>₦' + Math.round(annual / 12).toLocaleString() + "/month</u>";
       payType = "ANNUAL";
     } else if (monthly > 0) {
-      nowLabel = "₦" + monthly.toLocaleString();
+      nowLabel = formatPlanMoney(plan, "monthly");
       equiv = "Billed monthly";
       payType = "MONTHLY";
     }
@@ -3079,6 +3357,8 @@
         body: JSON.stringify({
           plan_code: $("planSelect").value,
           billing_cycle: $("billingCycle").value,
+          currency: billingCurrency || "NGN",
+          billing_country: billingCountry || "NG",
           callback_url: location.href.split("#")[0]
         })
       });
@@ -3088,6 +3368,29 @@
       alert(e.message);
     }
   };
+
+  if ($("billingCountry")) {
+    $("billingCountry").addEventListener("change", async function () {
+      var v = $("billingCountry").value;
+      if (v === "OTHER") {
+        billingCountry = "US";
+        billingCurrency = "USD";
+      } else {
+        billingCountry = v === "GB" ? "GB" : v;
+        billingCurrency = currencyForCountryCode(billingCountry);
+      }
+      localStorage.setItem("tm_billing_country", billingCountry);
+      localStorage.setItem("tm_billing_currency", billingCurrency);
+      applyLocaleLabels();
+      try {
+        await api("/business/billing-preference", {
+          method: "POST",
+          body: JSON.stringify({ country: billingCountry, currency: billingCurrency })
+        });
+      } catch (e) {}
+      await loadPlans();
+    });
+  }
 
   $("btnCodes").onclick = async () => {
     try {
