@@ -1304,6 +1304,61 @@
       margin-bottom: 6px;
       flex-wrap: wrap;
     }
+    .plan-swipe-shell {
+      position: relative;
+      touch-action: pan-y;
+      margin-bottom: 8px;
+    }
+    .plan-swipe-hint {
+      margin: 0 0 8px;
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #7a8f84;
+    }
+    .plan-featured {
+      transition: transform 0.22s ease, opacity 0.22s ease;
+      will-change: transform, opacity;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .plan-featured.is-swiping {
+      transition: none;
+    }
+    .plan-featured.swipe-exit-left {
+      transform: translateX(-28%) scale(0.98);
+      opacity: 0.35;
+    }
+    .plan-featured.swipe-exit-right {
+      transform: translateX(28%) scale(0.98);
+      opacity: 0.35;
+    }
+    .plan-featured.swipe-enter {
+      animation: tmPlanIn 0.28s ease;
+    }
+    @keyframes tmPlanIn {
+      from { opacity: 0.4; transform: translateX(12px) scale(0.98); }
+      to { opacity: 1; transform: none; }
+    }
+    .plan-swipe-dots {
+      display: flex;
+      justify-content: center;
+      gap: 7px;
+      margin: 10px 0 4px;
+    }
+    .plan-swipe-dots span {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #c5d5cc;
+    }
+    .plan-swipe-dots span.is-on {
+      background: #0b6e4f;
+      width: 18px;
+      border-radius: 999px;
+    }
     .plan-featured .pf-was {
       margin: 0;
       font-size: 0.9rem;
@@ -1950,8 +2005,12 @@
 
       <div class="plan-chip-row" id="planChipRow" role="tablist" aria-label="Plan tier"></div>
 
-      <div id="planFeatured" class="plan-featured">
-        <p class="msg">Loading plans…</p>
+      <div class="plan-swipe-shell" id="planSwipeShell">
+        <p class="plan-swipe-hint" id="planSwipeHint">Swipe card left or right to change plan</p>
+        <div id="planFeatured" class="plan-featured" tabindex="0" aria-label="Subscription plan card. Swipe to change plan.">
+          <p class="msg">Loading plans…</p>
+        </div>
+        <div class="plan-swipe-dots" id="planSwipeDots" aria-hidden="true"></div>
       </div>
 
       <p class="plan-social" id="planSocial">Most brands start on Professional</p>
@@ -2569,15 +2628,37 @@
   function formatPlanMoney(plan, cycle) {
     cycle = cycle || "monthly";
     var cur = (plan && (plan.display_currency || plan.currency)) || billingCurrency || "NGN";
-    if (plan && plan.formatted_monthly && cycle === "monthly") return plan.formatted_monthly;
-    if (plan && plan.formatted_annual && cycle === "annual") return plan.formatted_annual;
+    cur = String(cur || "NGN").toUpperCase();
+    if (plan && plan.formatted_monthly && cycle === "monthly" && plan.display_currency === cur) {
+      return plan.formatted_monthly;
+    }
+    if (plan && plan.formatted_annual && cycle === "annual" && plan.display_currency === cur) {
+      return plan.formatted_annual;
+    }
     var minor =
       cycle === "annual"
-        ? Number(plan.price_annual_minor != null ? plan.price_annual_minor : plan.price_annual_kobo || 0)
-        : Number(plan.price_monthly_minor != null ? plan.price_monthly_minor : plan.price_monthly_kobo || 0);
-    var major = minor / 100;
+        ? Number(
+            plan && plan.price_annual_minor != null
+              ? plan.price_annual_minor
+              : plan && plan.price_annual_kobo != null
+                ? plan.price_annual_kobo
+                : 0
+          )
+        : Number(
+            plan && plan.price_monthly_minor != null
+              ? plan.price_monthly_minor
+              : plan && plan.price_monthly_kobo != null
+                ? plan.price_monthly_kobo
+                : 0
+          );
+    var major = Number(minor || 0) / 100;
     try {
-      return new Intl.NumberFormat("en", { style: "currency", currency: cur === "NGN" ? "NGN" : cur }).format(major);
+      return new Intl.NumberFormat("en", {
+        style: "currency",
+        currency: cur === "NGN" ? "NGN" : cur,
+        minimumFractionDigits: major % 1 === 0 ? 0 : 2,
+        maximumFractionDigits: 2
+      }).format(major);
     } catch (e) {
       var sym = cur === "NGN" ? "₦" : cur === "GBP" ? "£" : cur === "CAD" ? "C$" : "$";
       return sym + major.toLocaleString(undefined, { minimumFractionDigits: 2 });
@@ -2913,12 +2994,38 @@
       equiv = "Volume pricing";
       payType = "CONTACT";
     } else if (cycle === "annual" && annual > 0) {
-      var full = monthly * 12;
-      if (full > annual) {
-        wasHtml = '<p class="pf-was">₦' + full.toLocaleString() + "</p>";
+      var fullMinor =
+        Number(plan.price_monthly_minor != null ? plan.price_monthly_minor : plan.price_monthly_kobo || 0) * 12;
+      var annualMinor =
+        Number(plan.price_annual_minor != null ? plan.price_annual_minor : plan.price_annual_kobo || 0);
+      if (fullMinor > annualMinor && fullMinor > 0) {
+        wasHtml =
+          '<p class="pf-was">' +
+          formatPlanMoney(
+            {
+              display_currency: cur,
+              currency: cur,
+              price_annual_minor: fullMinor,
+              formatted_annual: null
+            },
+            "annual"
+          ) +
+          "</p>";
       }
       nowLabel = formatPlanMoney(plan, "annual");
-      equiv = '= Just <u>₦' + Math.round(annual / 12).toLocaleString() + "/month</u>";
+      var perMonthMinor = Math.round(annualMinor / 12);
+      equiv =
+        "= Just <u>" +
+        formatPlanMoney(
+          {
+            display_currency: cur,
+            currency: cur,
+            price_monthly_minor: perMonthMinor,
+            formatted_monthly: null
+          },
+          "monthly"
+        ) +
+        "/month</u>";
       payType = "ANNUAL";
     } else if (monthly > 0) {
       nowLabel = formatPlanMoney(plan, "monthly");
@@ -2996,7 +3103,142 @@
         if (btn) btn.click();
       };
     }
+    updatePlanSwipeDots();
+    bindPlanSwipe();
   }
+
+
+  var PLAN_SWIPE_ORDER = ["starter", "professional", "business", "enterprise"];
+
+  function planOrderCodes() {
+    var plans = window.__truemarkPlans || [];
+    if (!plans.length) return PLAN_SWIPE_ORDER.slice();
+    var order = PLAN_SWIPE_ORDER.filter(function (c) {
+      return plans.some(function (p) { return String(p.code).toLowerCase() === c; });
+    });
+    return order.length ? order : PLAN_SWIPE_ORDER.slice();
+  }
+
+  function updatePlanSwipeDots() {
+    var dots = $("planSwipeDots");
+    if (!dots) return;
+    var order = planOrderCodes();
+    dots.innerHTML = order
+      .map(function (c) {
+        return '<span class="' + (c === selectedPlanCode ? "is-on" : "") + '" data-plan="' + c + '"></span>';
+      })
+      .join("");
+  }
+
+  function shiftSelectedPlan(dir) {
+    var order = planOrderCodes();
+    var idx = order.indexOf(selectedPlanCode);
+    if (idx < 0) idx = 0;
+    var next = order[(idx + dir + order.length) % order.length];
+    if (!next || next === selectedPlanCode) return;
+    selectedPlanCode = next;
+    var box = $("planFeatured");
+    if (box) {
+      box.classList.remove("swipe-enter");
+      void box.offsetWidth;
+      box.classList.add("swipe-enter");
+    }
+    renderFeaturedPlan();
+    updatePlanSwipeDots();
+    try {
+      if (navigator.vibrate) navigator.vibrate(8);
+    } catch (e) {}
+  }
+
+  function bindPlanSwipe() {
+    var box = $("planFeatured");
+    if (!box || box._tmSwipeBound) return;
+    box._tmSwipeBound = true;
+    var startX = 0;
+    var startY = 0;
+    var dx = 0;
+    var tracking = false;
+    var axis = null;
+
+    function onStart(x, y) {
+      startX = x;
+      startY = y;
+      dx = 0;
+      tracking = true;
+      axis = null;
+      box.classList.add("is-swiping");
+    }
+    function onMove(x, y) {
+      if (!tracking) return;
+      var adx = x - startX;
+      var ady = y - startY;
+      if (!axis) {
+        if (Math.abs(adx) < 8 && Math.abs(ady) < 8) return;
+        axis = Math.abs(adx) > Math.abs(ady) ? "x" : "y";
+      }
+      if (axis !== "x") return;
+      dx = adx;
+      var t = Math.max(-72, Math.min(72, dx * 0.45));
+      box.style.transform = "translateX(" + t + "px) scale(0.995)";
+      box.style.opacity = String(Math.max(0.55, 1 - Math.abs(t) / 160));
+    }
+    function onEnd() {
+      if (!tracking) return;
+      tracking = false;
+      box.classList.remove("is-swiping");
+      box.style.transform = "";
+      box.style.opacity = "";
+      if (axis === "x" && Math.abs(dx) > 56) {
+        // swipe left → next, swipe right → previous
+        shiftSelectedPlan(dx < 0 ? 1 : -1);
+      }
+      axis = null;
+      dx = 0;
+    }
+
+    box.addEventListener(
+      "touchstart",
+      function (e) {
+        if (!e.touches || !e.touches[0]) return;
+        onStart(e.touches[0].clientX, e.touches[0].clientY);
+      },
+      { passive: true }
+    );
+    box.addEventListener(
+      "touchmove",
+      function (e) {
+        if (!e.touches || !e.touches[0]) return;
+        onMove(e.touches[0].clientX, e.touches[0].clientY);
+      },
+      { passive: true }
+    );
+    box.addEventListener("touchend", onEnd);
+    box.addEventListener("touchcancel", onEnd);
+
+    // Pointer (desktop drag)
+    box.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      onStart(e.clientX, e.clientY);
+      try { box.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    box.addEventListener("pointermove", function (e) {
+      onMove(e.clientX, e.clientY);
+    });
+    box.addEventListener("pointerup", onEnd);
+    box.addEventListener("pointercancel", onEnd);
+
+    // Keyboard
+    box.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        shiftSelectedPlan(-1);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        shiftSelectedPlan(1);
+      }
+    });
+  }
+
 
   function renderPlanChips(plans) {
     var row = $("planChipRow");
