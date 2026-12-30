@@ -2673,11 +2673,12 @@
         hint.textContent =
           "Prices shown in " +
           billingCurrency +
-          ". Checkout through Paystack currently supports NGN and USD — you will be asked to switch if needed.";
+          " for planning only. Online Paystack checkout is NGN or USD — switch country to pay, or request an invoice.";
       } else if (billingCurrency === "USD") {
-        hint.textContent = "USD checkout requires USD enabled on the Paystack account. NGN checkout remains available.";
+        hint.textContent =
+          "USD online checkout only works if USD is enabled on the TrueMark Paystack account. Use NGN if USD initialize fails.";
       } else {
-        hint.textContent = "Nigerian naira pricing (unchanged). Paystack NGN checkout.";
+        hint.textContent = "Nigerian naira pricing (unchanged). Paystack NGN checkout is the primary live path.";
       }
     }
     if ($("billingCountry") && billingCountry) {
@@ -3594,18 +3595,38 @@
 
   $("btnCheckout").onclick = async () => {
     try {
+      var cur = String(billingCurrency || "NGN").toUpperCase();
+      var chargeable = ["NGN", "USD"];
+      var meta = window.__truemarkPricingMeta || {};
+      if (Array.isArray(meta.chargeable) && meta.chargeable.length) {
+        chargeable = meta.chargeable.map(function (c) { return String(c).toUpperCase(); });
+      }
+      if (chargeable.indexOf(cur) < 0) {
+        alert(
+          cur +
+            " is shown for pricing only. This Paystack setup can collect " +
+            chargeable.join(" / ") +
+            ". Switch billing country to Nigeria (NGN) or United States (USD) to pay online, or email successfulutomi@gmail.com for an invoice in " +
+            cur +
+            "."
+        );
+        return;
+      }
       const data = await api("/business/checkout", {
         method: "POST",
         body: JSON.stringify({
           plan_code: $("planSelect").value,
           billing_cycle: $("billingCycle").value,
-          currency: billingCurrency || "NGN",
+          currency: cur,
           billing_country: billingCountry || "NG",
           callback_url: location.href.split("#")[0]
         })
       });
-      if (data.authorization_url) location.href = data.authorization_url;
-      else alert(data.error || "No checkout URL");
+      if (data.authorization_url) {
+        location.href = data.authorization_url;
+      } else {
+        alert(data.error || data.paystack_message || "No checkout URL");
+      }
     } catch (e) {
       alert(e.message);
     }
