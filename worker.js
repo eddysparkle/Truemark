@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '9.6.0';
+const VERSION = '9.6.1';
 /* TrueMark Worker RELEASE CANDIDATE 9.0.0
  * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
  * placeholder barcode rejection, scored search, POST /identify multi-method engine.
@@ -4160,6 +4160,8 @@ const PAYSTACK_CHARGEABLE_CURRENCIES = ['NGN'];
 /** Stripe Checkout collects these in the customer's currency (no NGN conversion). */
 const STRIPE_CHARGEABLE_CURRENCIES = ['USD', 'GBP', 'CAD'];
 const ONLINE_CHARGEABLE_CURRENCIES = ['NGN', 'USD', 'GBP', 'CAD'];
+/** International card checkout providers (amount stays in USD/GBP/CAD — not converted to NGN). */
+const INTERNATIONAL_PROVIDERS = ['flutterwave', 'stripe'];
 
 /**
  * Proposed international list prices (minor units: cents / pence).
@@ -5358,6 +5360,290 @@ async function stripeWebhookRoute(request, env) {
   return jsonResponse({ success: true });
 }
 
+async function initiateFlutterwaveCheckoutRoute(request, env, preloaded) {
+  const user = preloaded?.user || (await requireUser(request, env));
+  const secret = clean(env.FLW_SECRET_KEY || env.FLUTTERWAVE_SECRET_KEY || '', 200);
+  if (!secret) {
+    return jsonResponse({
+      success: false,
+      code: 'FLUTTERWAVE_NOT_CONFIGURED',
+      error:
+        'USD, GBP and CAD must be charged in those currencies (not converted to NGN). Stripe is not available in your country — use Flutterwave instead.',
+      currencies: STRIPE_CHARGEABLE_CURRENCIES,
+      setup: [
+        'Create a Flutterwave account at https://dashboard.flutterwave.com (available in Nigeria)',
+        'Enable the currencies you need (USD / GBP / CAD) under Settings',
+        'Copy Secret Key (FLWSECK_TEST_… or live key)',
+        'Cloudflare Worker → Settings → Variables → Encrypt FLW_SECRET_KEY',
+        'Optional: Encrypt FLW_SECRET_HASH for webhook verification (Settings → Webhooks)',
+        'Webhook URL: https://truemark-ai.edialeeghonghon.workers.dev/webhooks/flutterwave'
+      ],
+      note: 'Amounts stay in USD/GBP/CAD. NGN plans continue on Paystack.'
+    }, 503);
+  }
+
+  const db = requireDatabase(env);
+  await ensureBusinessTables(db);
+  await ensureBillingColumns(db);
+  const business = preloaded?.business || (await getBusinessForUser(db, user.id));
+  if (!business || business.status !== 'approved') {
+    return jsonResponse({
+      success: false,
+      error: 'Business must be approved before paid checkout.'
+    }, 403);
+  }
+
+  const body = preloaded?.body || (await readJson(request));
+  const plan_code = clean(body.plan_code, 40);
+  const billing_cycle = clean(body.billing_cycle || 'monthly', 20) === 'annual' ? 'annual' : 'monthly';
+  const plan = await getPlan(db, plan_code);
+  if (!plan || plan_code === 'starter' || plan_code === 'enterprise') {
+    return jsonResponse({
+      success: false,
+      error: 'Select Professional or Business plan, or contact TrueMark for Enterprise.'
+    }, 400);
+  }
+
+  let billing_country = normalizeCountryCode(
+    body.billing_country || body.country || business.billing_country || detectRequestCountry(request)
+  );
+  let currency = clean(body.currency || body.billing_currency || business.billing_currency || '', 8).toUpperCase();
+  if (!STRIPE_CHARGEABLE_CURRENCIES.includes(currency)) {
+    return jsonResponse({
+      success: false,
+      error: 'Flutterwave international checkout is for USD, GBP or CAD only.',
+      currency
+    }, 400);
+  }
+  if (!billing_country) {
+    billing_country = currency === 'GBP' ? 'GB' : currency === 'CAD' ? 'CA' : 'US';
+  }
+
+  try {
+    await db.prepare(
+      'UPDATE businesses SET billing_country = ?, billing_currency = ?, updated_at = ? WHERE id = ?'
+    ).bind(billing_country, currency, isoNow(), business.id).run();
+  } catch (_) {}
+
+  const priced = await resolvePlanAmount(env, plan, plan_code, billing_cycle, currency);
+  const amountMinor = Number(priced.amount_minor || 0);
+  if (!priced.chargeable || !amountMinor) {
+    return jsonResponse({
+      success: false,
+      error: 'Plan amount is not configured for this currency.',
+      currency,
+      plan_code
+    }, 400);
+  }
+
+  // Flutterwave expects major units (e.g. 19.99), not cents
+  const amountMajor = Math.round(amountMinor) / 100;
+  const reference = `tm_flw_${business.id.slice(0, 8)}_${Date.now()}`;
+  const paymentId = crypto.randomUUID();
+  const now = isoNow();
+  const callback = clean(
+    body.callback_url || 'https://eddysparkle.github.io/Truemark/business.html',
+    500
+  );
+
+  await db.prepare(`
+    INSERT INTO payments (
+      id, business_id, subscription_id, provider, provider_reference,
+      amount_kobo, currency, status, plan_code, billing_cycle, raw_json, created_at
+    ) VALUES (?, ?, NULL, 'flutterwave', ?, ?, ?, 'pending', ?, ?, ?, ?)
+  `).bind(
+    paymentId,
+    business.id,
+    reference,
+    amountMinor,
+    currency,
+    plan_code,
+    billing_cycle,
+    JSON.stringify({
+      billing_country,
+      currency,
+      amount_minor: amountMinor,
+      amount_major: amountMajor,
+      provider: 'flutterwave'
+    }),
+    now
+  ).run();
+
+  const flwRes = await fetch('https://api.flutterwave.com/v3/payments', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + secret,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      tx_ref: reference,
+      amount: amountMajor,
+      currency: currency,
+      redirect_url: callback + (callback.includes('?') ? '&' : '?') + 'flw=1&reference=' + encodeURIComponent(reference),
+      payment_options: 'card',
+      customer: {
+        email: business.email || user.email,
+        name: business.legal_name || business.trading_name || 'TrueMark Business'
+      },
+      customizations: {
+        title: 'TrueMark',
+        description:
+          'TrueMark ' +
+          (plan.name || plan_code) +
+          ' (' +
+          billing_cycle +
+          ') — charged in ' +
+          currency +
+          ', not converted to NGN',
+        logo: 'https://eddysparkle.github.io/Truemark/icon-192.png'
+      },
+      meta: {
+        business_id: business.id,
+        plan_code,
+        billing_cycle,
+        payment_id: paymentId,
+        currency
+      }
+    })
+  });
+
+  const flwData = await flwRes.json().catch(() => ({}));
+  const paymentLink = flwData?.data?.link;
+  if (!flwRes.ok || flwData.status !== 'success' || !paymentLink) {
+    try {
+      await db.prepare(
+        `UPDATE payments SET status = 'failed', raw_json = ? WHERE id = ?`
+      ).bind(JSON.stringify(flwData).slice(0, 4000), paymentId).run();
+    } catch (_) {}
+    return jsonResponse({
+      success: false,
+      code: 'FLUTTERWAVE_INIT_FAILED',
+      error:
+        flwData.message ||
+        'Flutterwave could not start checkout. Confirm USD/GBP/CAD is enabled on your Flutterwave account.',
+      currency,
+      amount_minor: amountMinor,
+      flutterwave: flwData
+    }, 502);
+  }
+
+  try {
+    await db.prepare(
+      `UPDATE payments SET raw_json = ? WHERE id = ?`
+    ).bind(
+      JSON.stringify({
+        flw_link: paymentLink,
+        reference,
+        currency,
+        amount_minor: amountMinor
+      }).slice(0, 4000),
+      paymentId
+    ).run();
+  } catch (_) {}
+
+  return jsonResponse({
+    success: true,
+    provider: 'flutterwave',
+    authorization_url: paymentLink,
+    reference,
+    amount_minor: amountMinor,
+    amount_kobo: amountMinor,
+    currency,
+    billing_country,
+    formatted: formatMoneyMinor(amountMinor, currency),
+    note: 'Charged in ' + currency + ' via Flutterwave — not converted to NGN.'
+  });
+}
+
+async function flutterwaveWebhookRoute(request, env) {
+  const secretHash = clean(env.FLW_SECRET_HASH || env.FLUTTERWAVE_SECRET_HASH || '', 200);
+  const secretKey = clean(env.FLW_SECRET_KEY || env.FLUTTERWAVE_SECRET_KEY || '', 200);
+  if (!secretKey) {
+    return jsonResponse({ success: false, error: 'Flutterwave not configured' }, 503);
+  }
+
+  if (secretHash) {
+    const headerHash = request.headers.get('verif-hash') || '';
+    if (headerHash !== secretHash) {
+      return jsonResponse({ success: false, error: 'Invalid Flutterwave signature' }, 401);
+    }
+  }
+
+  const body = await readJson(request);
+  const data = body.data || body;
+  const eventType = String(body.event || body['event.type'] || '').toLowerCase();
+  const status = String(data.status || '').toLowerCase();
+  if (eventType && !/success|completed|charge\.completed/i.test(eventType) && status !== 'successful') {
+    return jsonResponse({ success: true, ignored: eventType || status });
+  }
+  if (status && status !== 'successful' && status !== 'success') {
+    return jsonResponse({ success: true, ignored: 'not_successful' });
+  }
+
+  const reference = clean(data.tx_ref || data.txRef || data.reference || '', 120);
+  if (!reference) {
+    return jsonResponse({ success: true, ignored: 'no_reference' });
+  }
+
+  const db = requireDatabase(env);
+  await ensureBusinessTables(db);
+  const payment = await db.prepare(
+    'SELECT * FROM payments WHERE provider_reference = ? LIMIT 1'
+  ).bind(reference).first();
+  if (!payment) {
+    return jsonResponse({ success: true, ignored: 'unknown_reference' });
+  }
+  if (payment.status === 'success') {
+    return jsonResponse({ success: true, duplicate: true });
+  }
+
+  // Prefer live verify by reference
+  const vRes = await fetch(
+    'https://api.flutterwave.com/v3/transactions/verify_by_reference?tx_ref=' +
+      encodeURIComponent(reference),
+    { headers: { Authorization: 'Bearer ' + secretKey } }
+  );
+  const vData = await vRes.json().catch(() => ({}));
+  const verified = vData?.data;
+  if (!vRes.ok || vData.status !== 'success' || String(verified?.status || '').toLowerCase() !== 'successful') {
+    return jsonResponse({ success: false, error: 'Flutterwave verify failed', detail: vData }, 402);
+  }
+
+  const paidCurrency = String(verified.currency || '').toUpperCase();
+  // amount from FLW is major units
+  const paidMajor = Number(verified.amount);
+  const expectedMajor = Number(payment.amount_kobo) / 100;
+  if (Math.abs(paidMajor - expectedMajor) > 0.05) {
+    return jsonResponse({
+      success: false,
+      error: 'Amount mismatch',
+      expected_major: expectedMajor,
+      received_major: paidMajor
+    }, 400);
+  }
+  if (!paystackCurrencyMatches(paidCurrency, payment.currency)) {
+    return jsonResponse({
+      success: false,
+      error: 'Currency mismatch',
+      expected: payment.currency,
+      received: paidCurrency
+    }, 400);
+  }
+
+  await db.prepare(
+    'UPDATE payments SET raw_json = ? WHERE id = ?'
+  ).bind(JSON.stringify(vData).slice(0, 8000), payment.id).run();
+
+  await activateSubscriptionFromPayment(
+    db,
+    payment,
+    payment.plan_code,
+    payment.billing_cycle || 'monthly'
+  );
+
+  return jsonResponse({ success: true });
+}
+
 async function unifiedCheckoutRoute(request, env) {
   const user = await requireUser(request, env);
   const body = await readJson(request);
@@ -5370,8 +5656,6 @@ async function unifiedCheckoutRoute(request, env) {
 
   // NGN → Paystack only (native naira, no FX)
   if (currency === 'NGN') {
-    // Re-enter body into a cloned flow by calling paystack with pre-read is hard;
-    // synthesize by temporarily storing — call initiate with patched request
     return initiatePaystackPaymentRoute(
       new Request(request.url, {
         method: 'POST',
@@ -5382,12 +5666,49 @@ async function unifiedCheckoutRoute(request, env) {
     );
   }
 
-  // USD / GBP / CAD → Stripe in that currency (no NGN conversion)
+  // USD / GBP / CAD — charge in that currency (no NGN conversion)
   if (STRIPE_CHARGEABLE_CURRENCIES.includes(currency)) {
     const db = requireDatabase(env);
     await ensureBusinessTables(db);
     const business = await getBusinessForUser(db, user.id);
-    return initiateStripeCheckoutRoute(request, env, { user, business, body });
+    const prefer = clean(body.provider || '', 20).toLowerCase();
+    const hasFlw = !!clean(env.FLW_SECRET_KEY || env.FLUTTERWAVE_SECRET_KEY || '', 200);
+    const hasStripe = !!clean(env.STRIPE_SECRET_KEY || '', 200);
+
+    // Nigeria / most of Africa: Flutterwave first (Stripe often unavailable)
+    if (prefer === 'stripe' && hasStripe) {
+      return initiateStripeCheckoutRoute(request, env, { user, business, body });
+    }
+    if (prefer === 'flutterwave' && hasFlw) {
+      return initiateFlutterwaveCheckoutRoute(request, env, { user, business, body });
+    }
+    if (hasFlw) {
+      return initiateFlutterwaveCheckoutRoute(request, env, { user, business, body });
+    }
+    if (hasStripe) {
+      return initiateStripeCheckoutRoute(request, env, { user, business, body });
+    }
+
+    // Neither configured — explain Stripe country limit + Flutterwave path
+    return jsonResponse({
+      success: false,
+      code: 'INTERNATIONAL_PROVIDER_REQUIRED',
+      error:
+        'Stripe is not available for standard accounts in Nigeria. To accept USD/GBP/CAD without converting to Naira, configure Flutterwave (recommended) or a Stripe account in a supported country.',
+      currencies: STRIPE_CHARGEABLE_CURRENCIES,
+      recommended_provider: 'flutterwave',
+      setup_flutterwave: [
+        'Sign up: https://dashboard.flutterwave.com',
+        'Enable USD / GBP / CAD in Flutterwave settings if required',
+        'Copy your Secret Key',
+        'Cloudflare Worker → Secrets → FLW_SECRET_KEY',
+        'Webhook: https://truemark-ai.edialeeghonghon.workers.dev/webhooks/flutterwave',
+        'Optional secret hash → FLW_SECRET_HASH'
+      ],
+      setup_stripe_alternative:
+        'Only if you have Stripe in a supported country: set STRIPE_SECRET_KEY + STRIPE_WEBHOOK_SECRET',
+      note: 'NGN checkout via Paystack is unchanged.'
+    }, 503);
   }
 
   return jsonResponse({
@@ -5605,7 +5926,6 @@ async function verifyPaymentRoute(request, env) {
     if (!sk) {
       return jsonResponse({ success: false, error: 'Stripe not configured' }, 503);
     }
-    // Look up checkout sessions by client_reference_id is not direct; use metadata reference stored in raw_json
     let sessionId = '';
     try {
       const raw = JSON.parse(payment.raw_json || '{}');
@@ -5625,6 +5945,29 @@ async function verifyPaymentRoute(request, env) {
       return jsonResponse({ success: false, error: 'Amount mismatch' }, 400);
     }
     if (!paystackCurrencyMatches(session.currency, payment.currency)) {
+      return jsonResponse({ success: false, error: 'Currency mismatch' }, 400);
+    }
+  } else if (provider === 'flutterwave') {
+    const sk = clean(env.FLW_SECRET_KEY || env.FLUTTERWAVE_SECRET_KEY || '', 200);
+    if (!sk) {
+      return jsonResponse({ success: false, error: 'Flutterwave not configured' }, 503);
+    }
+    const vRes = await fetch(
+      'https://api.flutterwave.com/v3/transactions/verify_by_reference?tx_ref=' +
+        encodeURIComponent(reference),
+      { headers: { Authorization: 'Bearer ' + sk } }
+    );
+    const vData = await vRes.json().catch(() => ({}));
+    const verified = vData?.data;
+    if (!vRes.ok || vData.status !== 'success' || String(verified?.status || '').toLowerCase() !== 'successful') {
+      return jsonResponse({ success: false, status: 'pending', error: 'Not paid yet' }, 402);
+    }
+    const paidMajor = Number(verified.amount);
+    const expectedMajor = Number(payment.amount_kobo) / 100;
+    if (Math.abs(paidMajor - expectedMajor) > 0.05) {
+      return jsonResponse({ success: false, error: 'Amount mismatch' }, 400);
+    }
+    if (!paystackCurrencyMatches(verified.currency, payment.currency)) {
       return jsonResponse({ success: false, error: 'Currency mismatch' }, 400);
     }
   } else {
@@ -6733,6 +7076,16 @@ if (path.startsWith('/products/barcode/') && method === 'GET') {
   }
   if (path === '/verify/auth-code' && method === 'POST') {
     return verifyAuthCodeRoute(request, env);
+  }
+  // Flutterwave webhook — USD/GBP/CAD (no NGN conversion)
+  if (
+    (path === '/webhooks/flutterwave' ||
+      path === '/webhook/flutterwave' ||
+      path === '/webhooks/flutterwave/' ||
+      path === '/api/webhooks/flutterwave') &&
+    method === 'POST'
+  ) {
+    return flutterwaveWebhookRoute(request, env);
   }
   // Stripe webhook — USD/GBP/CAD (charged in that currency, not NGN)
   if (
