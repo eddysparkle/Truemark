@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '9.5.1';
+const VERSION = '9.6.0';
 /* TrueMark Worker RELEASE CANDIDATE 9.0.0
  * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
  * placeholder barcode rejection, scored search, POST /identify multi-method engine.
@@ -4155,8 +4155,11 @@ const BILLING_CURRENCY_BY_COUNTRY = {
   CA: 'CAD'
 };
 
-/** Currencies this Paystack integration will attempt to charge */
-const PAYSTACK_CHARGEABLE_CURRENCIES = ['NGN', 'USD'];
+/** Paystack on typical NG merchants: NGN. USD only if enabled on the Paystack account. */
+const PAYSTACK_CHARGEABLE_CURRENCIES = ['NGN'];
+/** Stripe Checkout collects these in the customer's currency (no NGN conversion). */
+const STRIPE_CHARGEABLE_CURRENCIES = ['USD', 'GBP', 'CAD'];
+const ONLINE_CHARGEABLE_CURRENCIES = ['NGN', 'USD', 'GBP', 'CAD'];
 
 /**
  * Proposed international list prices (minor units: cents / pence).
@@ -4317,12 +4320,13 @@ async function businessGeoRoute(request, env) {
     display_only_currencies: ['GBP', 'CAD'],
     paystack_secret_configured: paystackConfigured,
     paystack_notes: {
-      NGN: 'Primary settlement currency for Nigerian Paystack businesses. Fully supported by this integration.',
-      USD: 'Supported by Paystack API when USD is enabled on the merchant account. Not verified live on TrueMark until a test charge succeeds.',
-      GBP: 'Not charged through this integration. Display/pricing only — switch to USD or NGN to checkout, or invoice offline.',
-      CAD: 'Not charged through this integration. Display/pricing only — switch to USD or NGN to checkout, or invoice offline.'
+      NGN: 'Collected via Paystack in Naira (no conversion).',
+      USD: 'Collected via Stripe in USD when STRIPE_SECRET_KEY is configured (no NGN conversion). Paystack USD only if your Paystack merchant has USD enabled.',
+      GBP: 'Collected via Stripe in GBP when STRIPE_SECRET_KEY is configured (no NGN conversion).',
+      CAD: 'Collected via Stripe in CAD when STRIPE_SECRET_KEY is configured (no NGN conversion).'
     },
-    note: 'IP/CF detection is a hint only. Manufacturers can override country in the dashboard. Never treat display currency as proof Paystack can collect it.'
+    stripe_configured_hint: 'Set Cloudflare Worker secret STRIPE_SECRET_KEY (and webhook STRIPE_WEBHOOK_SECRET) to accept USD/GBP/CAD without converting to Naira.',
+    note: 'IP/CF detection is a hint only. International card payments use Stripe in the selected currency — not a Naira conversion.'
   });
 }
 
@@ -4358,7 +4362,9 @@ async function listPlansRoute(env, request) {
       currency: currency,
       formatted_monthly: formatMoneyMinor(monthly.amount_minor, currency),
       formatted_annual: formatMoneyMinor(annual.amount_minor, currency),
-      paystack_chargeable: PAYSTACK_CHARGEABLE_CURRENCIES.includes(currency),
+      paystack_chargeable: currency === 'NGN',
+      stripe_chargeable: STRIPE_CHARGEABLE_CURRENCIES.includes(currency),
+      online_chargeable: ONLINE_CHARGEABLE_CURRENCIES.includes(currency),
       pricing_source: monthly.source,
       pricing_note:
         currency === 'NGN'
@@ -5008,16 +5014,54 @@ async function initiatePaystackPaymentRoute(request, env) {
 
   const initData = await initRes.json().catch(() => ({}));
   if (!initRes.ok || !initData.status) {
+    const payMsg = String(initData.message || initData.data?.message || 'Paystack initialize failed.');
+    const currencyUnsupported = /currency not supported/i.test(payMsg);
+
+    // Do not leave a payable pending row if Paystack rejected initialize
+    try {
+      await db.prepare(
+        `UPDATE payments SET status = 'failed', raw_json = ? WHERE id = ?`
+      ).bind(JSON.stringify({ paystack: initData, reason: payMsg }).slice(0, 4000), paymentId).run();
+    } catch (_) {}
+
+    // Offer explicit NGN alternative (never silent switch)
+    let ngnAlternative = null;
+    if (currencyUnsupported && currency !== 'NGN') {
+      try {
+        const ngnPriced = await resolvePlanAmount(env, plan, plan_code, billing_cycle, 'NGN');
+        if (ngnPriced.chargeable && ngnPriced.amount_minor) {
+          ngnAlternative = {
+            currency: 'NGN',
+            amount_minor: ngnPriced.amount_minor,
+            formatted: formatMoneyMinor(ngnPriced.amount_minor, 'NGN'),
+            billing_country: 'NG',
+            plan_code,
+            billing_cycle,
+            message:
+              'Your Paystack merchant account does not accept ' +
+              currency +
+              '. You can pay the Nigerian list price in NGN instead, or enable ' +
+              currency +
+              ' in Paystack (Settings → Preferences / Currencies).'
+          };
+        }
+      } catch (_) {}
+    }
+
     return jsonResponse({
       success: false,
-      error: initData.message || 'Paystack initialize failed.',
+      error: currencyUnsupported
+        ? ('Currency not supported by merchant (' + currency + '). This Paystack account cannot collect ' + currency + ' yet.')
+        : payMsg,
+      code: currencyUnsupported ? 'CURRENCY_NOT_SUPPORTED' : 'PAYSTACK_INIT_FAILED',
       currency,
       amount_minor: amount,
-      paystack_message: initData.message || null,
-      hint:
-        currency === 'USD'
-          ? 'Your Paystack business may need USD enabled. NGN checkout still works.'
-          : null
+      formatted: formatMoneyMinor(amount, currency),
+      paystack_message: payMsg,
+      ngn_alternative: ngnAlternative,
+      hint: currencyUnsupported
+        ? 'Enable USD (or the failed currency) on the Paystack dashboard, or retry checkout with billing country Nigeria (NGN).'
+        : null
     }, 502);
   }
 
@@ -5034,6 +5078,325 @@ async function initiatePaystackPaymentRoute(request, env) {
     note: 'Subscription activates only after Paystack webhook or server-side verify succeeds.'
   });
 }
+
+
+async function initiateStripeCheckoutRoute(request, env, preloaded) {
+  const user = preloaded?.user || (await requireUser(request, env));
+  const secret = clean(env.STRIPE_SECRET_KEY || '', 200);
+  if (!secret) {
+    return jsonResponse({
+      success: false,
+      code: 'STRIPE_NOT_CONFIGURED',
+      error:
+        'USD, GBP and CAD are charged in those currencies via Stripe (no Naira conversion). Set Worker secret STRIPE_SECRET_KEY to enable international checkout. NGN remains available on Paystack.',
+      currencies: STRIPE_CHARGEABLE_CURRENCIES,
+      setup: [
+        'Create a Stripe account (stripe.com) that can accept USD/GBP/CAD',
+        'Copy the Secret key (sk_live_… or sk_test_…)',
+        'Cloudflare Worker → Settings → Variables → Encrypt STRIPE_SECRET_KEY',
+        'Add endpoint https://truemark-ai.edialeeghonghon.workers.dev/webhooks/stripe',
+        'Encrypt STRIPE_WEBHOOK_SECRET from the Stripe webhook signing secret'
+      ]
+    }, 503);
+  }
+
+  const db = requireDatabase(env);
+  await ensureBusinessTables(db);
+  await ensureBillingColumns(db);
+  const business = preloaded?.business || (await getBusinessForUser(db, user.id));
+  if (!business || business.status !== 'approved') {
+    return jsonResponse({
+      success: false,
+      error: 'Business must be approved before paid checkout.'
+    }, 403);
+  }
+
+  const body = preloaded?.body || (await readJson(request));
+  const plan_code = clean(body.plan_code, 40);
+  const billing_cycle = clean(body.billing_cycle || 'monthly', 20) === 'annual' ? 'annual' : 'monthly';
+  const plan = await getPlan(db, plan_code);
+  if (!plan || plan_code === 'starter' || plan_code === 'enterprise') {
+    return jsonResponse({
+      success: false,
+      error: 'Select Professional or Business plan, or contact TrueMark for Enterprise.'
+    }, 400);
+  }
+
+  let billing_country = normalizeCountryCode(
+    body.billing_country || body.country || business.billing_country || detectRequestCountry(request)
+  );
+  let currency = clean(body.currency || body.billing_currency || business.billing_currency || '', 8).toUpperCase();
+  if (!STRIPE_CHARGEABLE_CURRENCIES.includes(currency)) {
+    return jsonResponse({
+      success: false,
+      error: 'Stripe checkout is for USD, GBP or CAD only. Use Paystack for NGN.',
+      currency
+    }, 400);
+  }
+  if (!billing_country) {
+    billing_country = currency === 'GBP' ? 'GB' : currency === 'CAD' ? 'CA' : 'US';
+  }
+
+  try {
+    await db.prepare(
+      'UPDATE businesses SET billing_country = ?, billing_currency = ?, updated_at = ? WHERE id = ?'
+    ).bind(billing_country, currency, isoNow(), business.id).run();
+  } catch (_) {}
+
+  const priced = await resolvePlanAmount(env, plan, plan_code, billing_cycle, currency);
+  const amount = Number(priced.amount_minor || 0);
+  if (!priced.chargeable || !amount) {
+    return jsonResponse({
+      success: false,
+      error: 'Plan amount is not configured for this currency.',
+      currency,
+      plan_code
+    }, 400);
+  }
+
+  const reference = `tm_stripe_${business.id.slice(0, 8)}_${Date.now()}`;
+  const paymentId = crypto.randomUUID();
+  const now = isoNow();
+  const callback = clean(
+    body.callback_url || 'https://eddysparkle.github.io/Truemark/business.html',
+    500
+  );
+
+  await db.prepare(`
+    INSERT INTO payments (
+      id, business_id, subscription_id, provider, provider_reference,
+      amount_kobo, currency, status, plan_code, billing_cycle, raw_json, created_at
+    ) VALUES (?, ?, NULL, 'stripe', ?, ?, ?, 'pending', ?, ?, ?, ?)
+  `).bind(
+    paymentId,
+    business.id,
+    reference,
+    amount,
+    currency,
+    plan_code,
+    billing_cycle,
+    JSON.stringify({
+      billing_country,
+      currency,
+      amount_minor: amount,
+      pricing_source: priced.source,
+      provider: 'stripe'
+    }),
+    now
+  ).run();
+
+  const form = new URLSearchParams();
+  form.set('mode', 'payment');
+  form.set('success_url', callback + (callback.includes('?') ? '&' : '?') + 'stripe=1&reference=' + encodeURIComponent(reference));
+  form.set('cancel_url', callback + (callback.includes('?') ? '&' : '?') + 'stripe_cancel=1');
+  form.set('client_reference_id', reference);
+  form.set('customer_email', business.email || user.email || '');
+  form.set('line_items[0][price_data][currency]', currency.toLowerCase());
+  form.set('line_items[0][price_data][product_data][name]', 'TrueMark ' + (plan.name || plan_code) + ' (' + billing_cycle + ')');
+  form.set('line_items[0][price_data][product_data][description]', 'Manufacturer subscription — charged in ' + currency + ' (not converted to NGN)');
+  form.set('line_items[0][price_data][unit_amount]', String(amount));
+  form.set('line_items[0][quantity]', '1');
+  form.set('metadata[business_id]', business.id);
+  form.set('metadata[plan_code]', plan_code);
+  form.set('metadata[billing_cycle]', billing_cycle);
+  form.set('metadata[payment_id]', paymentId);
+  form.set('metadata[reference]', reference);
+  form.set('metadata[currency]', currency);
+
+  const stripeRes = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + secret,
+      'Content-Type': 'application/x-www-form-urlencoded'
+    },
+    body: form.toString()
+  });
+  const stripeData = await stripeRes.json().catch(() => ({}));
+  if (!stripeRes.ok || !stripeData.url) {
+    try {
+      await db.prepare(
+        `UPDATE payments SET status = 'failed', raw_json = ? WHERE id = ?`
+      ).bind(JSON.stringify(stripeData).slice(0, 4000), paymentId).run();
+    } catch (_) {}
+    return jsonResponse({
+      success: false,
+      code: 'STRIPE_INIT_FAILED',
+      error: stripeData.error?.message || 'Stripe Checkout could not start.',
+      currency,
+      amount_minor: amount,
+      stripe: stripeData.error || null
+    }, 502);
+  }
+
+  try {
+    await db.prepare(
+      `UPDATE payments SET raw_json = ? WHERE id = ?`
+    ).bind(
+      JSON.stringify({ session_id: stripeData.id, reference, currency, amount }).slice(0, 4000),
+      paymentId
+    ).run();
+  } catch (_) {}
+
+  return jsonResponse({
+    success: true,
+    provider: 'stripe',
+    authorization_url: stripeData.url,
+    session_id: stripeData.id,
+    reference,
+    amount_minor: amount,
+    amount_kobo: amount,
+    currency,
+    billing_country,
+    formatted: formatMoneyMinor(amount, currency),
+    note: 'Charged in ' + currency + ' via Stripe — not converted to NGN. Subscription activates after Stripe webhook or verify.'
+  });
+}
+
+async function stripeWebhookRoute(request, env) {
+  const secret = clean(env.STRIPE_WEBHOOK_SECRET || '', 200);
+  const apiKey = clean(env.STRIPE_SECRET_KEY || '', 200);
+  if (!apiKey) {
+    return jsonResponse({ success: false, error: 'Stripe not configured' }, 503);
+  }
+
+  const raw = await request.text();
+  // Stripe signature verification (v1)
+  if (secret) {
+    const header = request.headers.get('stripe-signature') || '';
+    const parts = {};
+    header.split(',').forEach((p) => {
+      const [k, v] = p.split('=');
+      if (k && v) parts[k.trim()] = v.trim();
+    });
+    const timestamp = parts.t;
+    const sig = parts.v1;
+    if (!timestamp || !sig) {
+      return jsonResponse({ success: false, error: 'Invalid Stripe signature header' }, 401);
+    }
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign']
+    );
+    const signed = await crypto.subtle.sign(
+      'HMAC',
+      key,
+      enc.encode(timestamp + '.' + raw)
+    );
+    const hash = [...new Uint8Array(signed)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (hash !== sig) {
+      return jsonResponse({ success: false, error: 'Invalid Stripe signature' }, 401);
+    }
+  }
+
+  let event;
+  try {
+    event = JSON.parse(raw);
+  } catch {
+    return jsonResponse({ success: false, error: 'Invalid JSON' }, 400);
+  }
+
+  const db = requireDatabase(env);
+  await ensureBusinessTables(db);
+
+  if (event.type === 'checkout.session.completed') {
+    const session = event.data?.object || {};
+    if (String(session.payment_status || '') !== 'paid' && String(session.status || '') !== 'complete') {
+      // still try if amount_total present and paid
+      if (session.payment_status && session.payment_status !== 'paid') {
+        return jsonResponse({ success: true, ignored: 'not_paid' });
+      }
+    }
+    const reference = clean(
+      session.client_reference_id || session.metadata?.reference || '',
+      120
+    );
+    if (!reference) {
+      return jsonResponse({ success: true, ignored: 'no_reference' });
+    }
+    const payment = await db.prepare(
+      'SELECT * FROM payments WHERE provider_reference = ? LIMIT 1'
+    ).bind(reference).first();
+    if (!payment) {
+      return jsonResponse({ success: true, ignored: 'unknown_reference' });
+    }
+    if (payment.status === 'success') {
+      return jsonResponse({ success: true, duplicate: true });
+    }
+    const paidAmount = Number(session.amount_total);
+    const paidCurrency = String(session.currency || '').toUpperCase();
+    if (!paystackAmountMatches(paidAmount, payment.amount_kobo)) {
+      return jsonResponse({
+        success: false,
+        error: 'Amount mismatch',
+        expected: payment.amount_kobo,
+        received: paidAmount
+      }, 400);
+    }
+    if (!paystackCurrencyMatches(paidCurrency, payment.currency)) {
+      return jsonResponse({
+        success: false,
+        error: 'Currency mismatch',
+        expected: payment.currency,
+        received: paidCurrency
+      }, 400);
+    }
+    await db.prepare(
+      'UPDATE payments SET raw_json = ? WHERE id = ?'
+    ).bind(raw.slice(0, 8000), payment.id).run();
+    await activateSubscriptionFromPayment(
+      db,
+      payment,
+      payment.plan_code,
+      payment.billing_cycle || 'monthly'
+    );
+  }
+
+  return jsonResponse({ success: true });
+}
+
+async function unifiedCheckoutRoute(request, env) {
+  const user = await requireUser(request, env);
+  const body = await readJson(request);
+  let currency = clean(body.currency || body.billing_currency || '', 8).toUpperCase();
+  if (!currency) {
+    currency = currencyForCountry(
+      body.billing_country || body.country || detectRequestCountry(request)
+    );
+  }
+
+  // NGN → Paystack only (native naira, no FX)
+  if (currency === 'NGN') {
+    // Re-enter body into a cloned flow by calling paystack with pre-read is hard;
+    // synthesize by temporarily storing — call initiate with patched request
+    return initiatePaystackPaymentRoute(
+      new Request(request.url, {
+        method: 'POST',
+        headers: request.headers,
+        body: JSON.stringify(Object.assign({}, body, { currency: 'NGN' }))
+      }),
+      env
+    );
+  }
+
+  // USD / GBP / CAD → Stripe in that currency (no NGN conversion)
+  if (STRIPE_CHARGEABLE_CURRENCIES.includes(currency)) {
+    const db = requireDatabase(env);
+    await ensureBusinessTables(db);
+    const business = await getBusinessForUser(db, user.id);
+    return initiateStripeCheckoutRoute(request, env, { user, business, body });
+  }
+
+  return jsonResponse({
+    success: false,
+    error: 'Unsupported checkout currency.',
+    currency
+  }, 400);
+}
+
 
 async function verifyPaystackTransaction(reference, env) {
   const secret = clean(env.PAYSTACK_SECRET_KEY || '', 200);
@@ -5235,25 +5598,56 @@ async function verifyPaymentRoute(request, env) {
     return jsonResponse({ success: true, status: 'success', already_active: true });
   }
 
-  const verified = await verifyPaystackTransaction(reference, env);
-  if (!verified || String(verified.status || '').toLowerCase() !== 'success') {
-    return jsonResponse({ success: false, status: 'pending', error: 'Not paid yet' }, 402);
-  }
-  if (!paystackAmountMatches(verified.amount, payment.amount_kobo)) {
-    return jsonResponse({
-      success: false,
-      error: 'Amount mismatch',
-      expected: payment.amount_kobo,
-      received: verified.amount
-    }, 400);
-  }
-  if (!paystackCurrencyMatches(verified.currency, payment.currency || 'NGN')) {
-    return jsonResponse({
-      success: false,
-      error: 'Currency mismatch',
-      expected: payment.currency || 'NGN',
-      received: verified.currency
-    }, 400);
+  const provider = String(payment.provider || 'paystack').toLowerCase();
+
+  if (provider === 'stripe') {
+    const sk = clean(env.STRIPE_SECRET_KEY || '', 200);
+    if (!sk) {
+      return jsonResponse({ success: false, error: 'Stripe not configured' }, 503);
+    }
+    // Look up checkout sessions by client_reference_id is not direct; use metadata reference stored in raw_json
+    let sessionId = '';
+    try {
+      const raw = JSON.parse(payment.raw_json || '{}');
+      sessionId = raw.session_id || '';
+    } catch (_) {}
+    if (!sessionId) {
+      return jsonResponse({ success: false, status: 'pending', error: 'Stripe session not found yet' }, 402);
+    }
+    const sRes = await fetch('https://api.stripe.com/v1/checkout/sessions/' + encodeURIComponent(sessionId), {
+      headers: { Authorization: 'Bearer ' + sk }
+    });
+    const session = await sRes.json().catch(() => ({}));
+    if (!sRes.ok || String(session.payment_status || '') !== 'paid') {
+      return jsonResponse({ success: false, status: 'pending', error: 'Not paid yet' }, 402);
+    }
+    if (!paystackAmountMatches(session.amount_total, payment.amount_kobo)) {
+      return jsonResponse({ success: false, error: 'Amount mismatch' }, 400);
+    }
+    if (!paystackCurrencyMatches(session.currency, payment.currency)) {
+      return jsonResponse({ success: false, error: 'Currency mismatch' }, 400);
+    }
+  } else {
+    const verified = await verifyPaystackTransaction(reference, env);
+    if (!verified || String(verified.status || '').toLowerCase() !== 'success') {
+      return jsonResponse({ success: false, status: 'pending', error: 'Not paid yet' }, 402);
+    }
+    if (!paystackAmountMatches(verified.amount, payment.amount_kobo)) {
+      return jsonResponse({
+        success: false,
+        error: 'Amount mismatch',
+        expected: payment.amount_kobo,
+        received: verified.amount
+      }, 400);
+    }
+    if (!paystackCurrencyMatches(verified.currency, payment.currency || 'NGN')) {
+      return jsonResponse({
+        success: false,
+        error: 'Currency mismatch',
+        expected: payment.currency || 'NGN',
+        received: verified.currency
+      }, 400);
+    }
   }
 
   await activateSubscriptionFromPayment(
@@ -5268,7 +5662,8 @@ async function verifyPaymentRoute(request, env) {
     status: 'success',
     currency: payment.currency,
     amount_minor: payment.amount_kobo,
-    plan_code: payment.plan_code
+    plan_code: payment.plan_code,
+    provider
   });
 }
 
@@ -6316,7 +6711,7 @@ if (path.startsWith('/products/barcode/') && method === 'GET') {
     }
   }
   if (path === '/business/checkout' && method === 'POST') {
-    try { return await initiatePaystackPaymentRoute(request, env); }
+    try { return await unifiedCheckoutRoute(request, env); }
     catch (e) {
       if (errorMessage(e) === 'AUTH_REQUIRED') return jsonResponse({ success: false, error: 'Sign in required' }, 401);
       throw e;
@@ -6338,6 +6733,30 @@ if (path.startsWith('/products/barcode/') && method === 'GET') {
   }
   if (path === '/verify/auth-code' && method === 'POST') {
     return verifyAuthCodeRoute(request, env);
+  }
+  // Stripe webhook — USD/GBP/CAD (charged in that currency, not NGN)
+  if (
+    (path === '/webhooks/stripe' ||
+      path === '/webhook/stripe' ||
+      path === '/webhooks/stripe/' ||
+      path === '/api/webhooks/stripe') &&
+    method === 'POST'
+  ) {
+    return stripeWebhookRoute(request, env);
+  }
+  if (
+    (path === '/webhooks/stripe' ||
+      path === '/webhook/stripe' ||
+      path === '/webhooks/stripe/' ||
+      path === '/api/webhooks/stripe') &&
+    method === 'GET'
+  ) {
+    return jsonResponse({
+      success: false,
+      error: 'Stripe webhooks must use HTTP POST.',
+      correct_url: 'https://truemark-ai.edialeeghonghon.workers.dev/webhooks/stripe',
+      method: 'POST'
+    }, 405);
   }
   // Paystack webhook — accept common URL variants (POST only)
   if (
