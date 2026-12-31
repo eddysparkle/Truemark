@@ -206,10 +206,16 @@
       <h2>Admin sign in</h2>
       <p class="muted">Enter your admin email and password. This is separate from merely being logged into Business.</p>
       <label>Email <input id="email" type="email" autocomplete="username" /></label>
-      <label>Password <input id="password" type="password" autocomplete="current-password" /></label>
+      <label>Password
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="password" type="password" autocomplete="current-password" style="flex:1" />
+          <button type="button" class="chip-btn" id="btnTogglePw" aria-label="Show password">Show</button>
+        </div>
+      </label>
       <div class="btn-row">
         <button type="button" class="scan-again-button" id="btnLogin">Sign in to Admin</button>
       </div>
+      <p class="muted" id="adminGateMsg" style="margin-top:8px;color:#b01010"></p>
       <p class="muted" id="who" style="margin-top:10px;">Admin session not active</p>
     </div>
 
@@ -219,6 +225,58 @@
       <div class="btn-row">
         <button type="button" class="chip-btn" id="btnStats">Refresh stats</button>
       </div>
+    </div>
+
+
+    <div class="card" id="searchIntelCard">
+      <h2>Platform Search Intelligence</h2>
+      <p class="muted">Anonymous product demand across TrueMark. No user IDs, emails, or tokens are stored with these events.</p>
+      <div class="intel-grid" id="searchOverview" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0">
+        <div class="empty">Sign in to load overview</div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="chip-btn" id="btnSearchRefresh">Refresh intelligence</button>
+      </div>
+    </div>
+
+    <div class="card" id="searchOppCard">
+      <h2>Product opportunity discovery</h2>
+      <p class="muted">Repeated searches with weak or no catalogue match — prioritise these for catalogue expansion. Not an authenticity verdict.</p>
+      <div id="searchOpportunities" class="muted">Sign in to load opportunities</div>
+    </div>
+
+    <div class="card" id="searchHistoryCard">
+      <h2>Complete search history</h2>
+      <div style="display:grid;gap:8px;margin-bottom:10px">
+        <input id="histQ" placeholder="Filter query / product / brand" />
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <input id="histBarcode" placeholder="Barcode" />
+          <select id="histClass">
+            <option value="">All classifications</option>
+            <option value="matched">matched</option>
+            <option value="not_found">not_found</option>
+            <option value="inconclusive">inconclusive</option>
+            <option value="unknown">unknown</option>
+          </select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <select id="histType">
+            <option value="">All methods</option>
+            <option value="text">text</option>
+            <option value="barcode">barcode</option>
+            <option value="image">image</option>
+            <option value="nafdac">nafdac</option>
+          </select>
+          <input id="histBrand" placeholder="Brand" />
+        </div>
+        <div class="btn-row">
+          <button type="button" class="chip-btn" id="btnHistFilter">Apply filters</button>
+          <button type="button" class="chip-btn" id="btnHistPrev">Prev</button>
+          <button type="button" class="chip-btn" id="btnHistNext">Next</button>
+        </div>
+        <p class="muted" id="histPageLabel">Page —</p>
+      </div>
+      <div id="searchHistory" class="muted">Sign in to load history</div>
     </div>
 
     <div class="card">
@@ -314,6 +372,9 @@
     if ($("adminGateMsg")) $("adminGateMsg").textContent = "";
     if ($("stats")) $("stats").textContent = "Sign in to load stats.";
     if ($("bizTable")) $("bizTable").textContent = "Load after admin sign-in";
+    if ($("searchOverview")) $("searchOverview").innerHTML = '<div class="empty">Sign in to load overview</div>';
+    if ($("searchOpportunities")) $("searchOpportunities").textContent = "Sign in to load opportunities";
+    if ($("searchHistory")) $("searchHistory").textContent = "Sign in to load history";
   }
 
   async function api(path, options = {}) {
@@ -383,6 +444,7 @@
           });
           await loadBusinesses();
           await loadStats();
+    try { await loadSearchIntel(); } catch (_) {}
         } catch (e) {
           alert(e.message);
         }
@@ -390,9 +452,113 @@
     });
   }
 
+  
+  var histPage = 1;
+
+  if ($("btnTogglePw")) {
+    $("btnTogglePw").onclick = function () {
+      var inp = $("password");
+      if (!inp) return;
+      if (inp.type === "password") {
+        inp.type = "text";
+        $("btnTogglePw").textContent = "Hide";
+      } else {
+        inp.type = "password";
+        $("btnTogglePw").textContent = "Show";
+      }
+    };
+  }
+
+  async function loadSearchOverview() {
+    const data = await api("/admin/search/overview");
+    const o = data.overview || {};
+    const by = (o.by_input_type || []).map(function (x) {
+      return esc(x.input_type) + ": " + x.count;
+    }).join(" · ") || "—";
+    $("searchOverview").innerHTML =
+      '<div class="card" style="margin:0;padding:12px"><strong>' + (o.total || 0) + '</strong><div class="muted">Total searches</div></div>' +
+      '<div class="card" style="margin:0;padding:12px"><strong>' + (o.matched || 0) + '</strong><div class="muted">Catalogue matches</div></div>' +
+      '<div class="card" style="margin:0;padding:12px"><strong>' + (o.not_found || 0) + '</strong><div class="muted">Not found</div></div>' +
+      '<div class="card" style="margin:0;padding:12px"><strong>' + (o.inconclusive || 0) + '</strong><div class="muted">Inconclusive</div></div>' +
+      '<div class="muted" style="grid-column:1/-1">Methods — ' + by + '</div>';
+  }
+
+  async function loadSearchOpportunities() {
+    const data = await api("/admin/search/opportunities");
+    const miss = data.missing_products || [];
+    const brands = data.requested_brands || [];
+    const barcodes = data.missing_barcodes || [];
+    function listBlock(title, rows, mapFn) {
+      if (!rows.length) return '<p class="empty">' + title + ': none yet</p>';
+      return '<h3 style="font-size:0.85rem;margin:12px 0 6px">' + title + '</h3><div class="biz-list">' +
+        rows.slice(0, 15).map(mapFn).join('') + '</div>';
+    }
+    $("searchOpportunities").innerHTML =
+      listBlock('Missing / weak matches', miss, function (r) {
+        return '<div class="biz-item"><div class="name">' + esc(r.query_text || r.key_label || '—') +
+          '</div><div class="biz-meta">' + esc(r.brand || '') + (r.barcode ? ' · ' + esc(r.barcode) : '') +
+          ' · ' + (r.hits || 0) + ' hits · last ' + esc(r.last_seen || '') + '</div></div>';
+      }) +
+      listBlock('Requested brands', brands, function (r) {
+        return '<div class="biz-item"><div class="name">' + esc(r.name) + '</div><div class="biz-meta">' +
+          (r.hits || 0) + ' hits</div></div>';
+      }) +
+      listBlock('Missing barcodes', barcodes, function (r) {
+        return '<div class="biz-item"><div class="name">' + esc(r.name) + '</div><div class="biz-meta">' +
+          (r.hits || 0) + ' hits</div></div>';
+      });
+  }
+
+  async function loadSearchHistory() {
+    const params = new URLSearchParams();
+    params.set('page', String(histPage));
+    params.set('limit', '20');
+    if ($("histQ") && $("histQ").value.trim()) params.set('q', $("histQ").value.trim());
+    if ($("histBrand") && $("histBrand").value.trim()) params.set('brand', $("histBrand").value.trim());
+    if ($("histBarcode") && $("histBarcode").value.trim()) params.set('barcode', $("histBarcode").value.trim());
+    if ($("histClass") && $("histClass").value) params.set('classification', $("histClass").value);
+    if ($("histType") && $("histType").value) params.set('input_type', $("histType").value);
+    const data = await api('/admin/search/history?' + params.toString());
+    const rows = data.events || [];
+    if ($("histPageLabel")) {
+      $("histPageLabel").textContent = 'Page ' + (data.page || histPage) + ' of ' + (data.total_pages || 1) +
+        ' · ' + (data.total || 0) + ' events';
+    }
+    if (!rows.length) {
+      $("searchHistory").innerHTML = '<div class="empty">No search events yet. They appear after consumers search or scan.</div>';
+      return;
+    }
+    $("searchHistory").innerHTML = '<div class="biz-list">' + rows.map(function (e) {
+      return '<div class="biz-item"><div class="name">' + esc(e.product_name || e.query_text || e.barcode || '—') +
+        '</div><div class="biz-meta">' + esc(e.brand || '') +
+        (e.barcode ? ' · ' + esc(e.barcode) : '') +
+        ' · ' + esc(e.input_type || '') +
+        ' · ' + esc(e.classification || '') +
+        (e.confidence ? ' · ' + esc(e.confidence) : '') +
+        ' · ' + esc(e.created_at || '') + '</div></div>';
+    }).join('') + '</div>';
+  }
+
+  async function loadSearchIntel() {
+    try {
+      await loadSearchOverview();
+      await loadSearchOpportunities();
+      await loadSearchHistory();
+    } catch (e) {
+      if ($("searchOverview")) $("searchOverview").innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+    }
+  }
+
+  if ($("btnSearchRefresh")) $("btnSearchRefresh").onclick = function () { loadSearchIntel(); };
+  if ($("btnHistFilter")) $("btnHistFilter").onclick = function () { histPage = 1; loadSearchHistory(); };
+  if ($("btnHistPrev")) $("btnHistPrev").onclick = function () { if (histPage > 1) { histPage--; loadSearchHistory(); } };
+  if ($("btnHistNext")) $("btnHistNext").onclick = function () { histPage++; loadSearchHistory(); };
+
+
   async function loadAll(user) {
     try {
       await loadStats();
+    try { await loadSearchIntel(); } catch (_) {}
       await loadBusinesses();
       if ($("adminGateMsg")) {
         $("adminGateMsg").textContent = "Admin access granted. You can approve manufacturers below.";
