@@ -7,7 +7,7 @@
  * NAFDAC and SON are shown as unconnected unless an authorised API is configured.
  */
 
-const VERSION = '9.6.1';
+const VERSION = '9.7.0';
 /* TrueMark Worker RELEASE CANDIDATE 9.0.0
  * Stages 1–2 consolidated: route aliases, NAFDAC/FDA honest handlers,
  * placeholder barcode rejection, scored search, POST /identify multi-method engine.
@@ -138,6 +138,38 @@ function clean(value, maxLength = 240) {
     .trim()
     .slice(0, maxLength);
 }
+
+/** Secrets must not be truncated — Flutterwave/Paystack keys can exceed 200 chars. */
+function readSecret(env, names) {
+  const list = Array.isArray(names) ? names : [names];
+  for (const name of list) {
+    const raw = env && env[name];
+    if (raw == null) continue;
+    const v = String(raw).replace(/[\u0000-\u001f\u007f]/g, '').trim();
+    if (v) return v;
+  }
+  return '';
+}
+
+function flutterwaveSecret(env) {
+  return readSecret(env, [
+    'FLW_SECRET_KEY',
+    'FLUTTERWAVE_SECRET_KEY',
+    'FLUTTERWAVE_SECRET',
+    'FLW_SECRET',
+    'FLWSECK'
+  ]);
+}
+
+function flutterwaveHash(env) {
+  return readSecret(env, [
+    'FLW_SECRET_HASH',
+    'FLUTTERWAVE_SECRET_HASH',
+    'FLW_HASH',
+    'FLUTTERWAVE_HASH'
+  ]);
+}
+
 
 /** Product images: allow https URLs or compact data-URLs (manufacturer uploads). */
 function cleanImageUrl(value, maxDataChars = 450000) {
@@ -1606,6 +1638,19 @@ async function searchProductsRoute(url, env) {
     const image_url = await resolveProductImageUrl(db, env, p.id, p.image_url);
     resolved.push({ ...p, image_url });
   }
+  const top = resolved[0] || {};
+  await recordSearchEvent(env, {
+    query_text: query,
+    brand: top.brand || top.brands || '',
+    barcode: top.barcode || top.code || '',
+    input_type: 'text',
+    product_name: top.product_name || top.name || '',
+    category: top.category || top.categories || '',
+    classification: resolved.length ? 'matched' : 'not_found',
+    confidence: resolved.length ? 'medium' : 'low',
+    product_id: top.id || '',
+    sources: ['internal_catalogue']
+  });
   return jsonResponse({ success: true, products: resolved });
 }
 
@@ -3951,6 +3996,245 @@ function adminIdsFromEnv(env) {
   return raw.split(',').map((s) => s.trim()).filter(Boolean);
 }
 
+
+/* ---------- Platform search intelligence (anonymous search_events) ---------- */
+function classifyFromResult(result) {
+  if (!result || typeof result !== 'object') return 'unknown';
+  const c = String(result.classification || result.status || result.verdict || '').toLowerCase();
+  if (!c) {
+    if (result.success === false) return 'not_found';
+    if (result.product || result.matched || result.products?.length) return 'matched';
+    return 'unknown';
+  }
+  if (/not_found|missing|unverified|no_match|grey/.test(c)) return 'not_found';
+  if (/needs_check|caution|yellow|inconclusive|possible/.test(c)) return 'inconclusive';
+  if (/match|identified|authenticated|verified|green|blue|catalogue|manufacturer/.test(c)) return 'matched';
+  return c.slice(0, 40) || 'unknown';
+}
+
+async function recordSearchEvent(env, payload) {
+  try {
+    if (!env || !env.DB) return;
+    const db = env.DB;
+    const id = crypto.randomUUID();
+    const query_text = clean(payload.query_text || payload.query || '', 200);
+    const brand = clean(payload.brand || '', 120);
+    const barcode = clean(payload.barcode || '', 40);
+    const input_type = clean(payload.input_type || 'unknown', 40);
+    const product_name = clean(payload.product_name || '', 200);
+    const category = clean(payload.category || '', 120);
+    const classification = clean(payload.classification || 'unknown', 40);
+    const confidence = clean(payload.confidence || '', 40);
+    const product_id = clean(payload.product_id || '', 80);
+    let sources_json = '[]';
+    try {
+      const src = payload.sources;
+      if (Array.isArray(src)) sources_json = JSON.stringify(src.slice(0, 12)).slice(0, 2000);
+      else if (typeof src === 'string') sources_json = clean(src, 2000) || '[]';
+    } catch (_) {}
+    if (!query_text && !barcode && !product_name) return;
+    await db.prepare(
+      `INSERT INTO search_events (
+        id, query_text, brand, barcode, input_type, product_name, category,
+        classification, confidence, product_id, sources_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      id,
+      query_text,
+      brand,
+      barcode,
+      input_type,
+      product_name,
+      category,
+      classification,
+      confidence,
+      product_id || null,
+      sources_json,
+      isoNow()
+    ).run();
+  } catch (_) {
+    // Analytics must never break identification
+  }
+}
+
+function eventFromIdentifyBodyResult(body, result) {
+  const b = body || {};
+  const r = result || {};
+  const product = r.product || r.matched_product || (Array.isArray(r.products) && r.products[0]) || {};
+  let input_type = 'unknown';
+  if (b.barcode || b.code) input_type = 'barcode';
+  else if (b.image || b.image_base64 || b.photo) input_type = 'image';
+  else if (b.query || b.name || b.q || b.product_name) input_type = 'text';
+  else if (b.nafdac || b.nafdac_number) input_type = 'nafdac';
+  return {
+    query_text: b.query || b.name || b.q || b.product_name || b.barcode || b.code || '',
+    brand: product.brand || product.brands || b.brand || '',
+    barcode: b.barcode || b.code || product.barcode || product.code || '',
+    input_type,
+    product_name: product.product_name || product.name || '',
+    category: product.category || product.categories || '',
+    classification: classifyFromResult(r),
+    confidence: String(r.confidence || product.confidence || r.match_confidence || ''),
+    product_id: product.id || r.product_id || '',
+    sources: r.sources || r.sources_checked || []
+  };
+}
+
+async function adminSearchOverviewRoute(request, env) {
+  await requireAdmin(request, env);
+  const db = requireDatabase(env);
+  const total = await db.prepare('SELECT COUNT(*) AS c FROM search_events').first();
+  const matched = await db.prepare(
+    `SELECT COUNT(*) AS c FROM search_events WHERE lower(classification) IN ('matched','catalogue_match','information_matched','authenticated','verified','green','blue','manufacturer')`
+  ).first();
+  const notFound = await db.prepare(
+    `SELECT COUNT(*) AS c FROM search_events WHERE lower(classification) IN ('not_found','missing','unverified','no_match','grey')`
+  ).first();
+  const inconclusive = await db.prepare(
+    `SELECT COUNT(*) AS c FROM search_events WHERE lower(classification) IN ('inconclusive','needs_check','caution','yellow','possible')`
+  ).first();
+  const byType = await db.prepare(
+    `SELECT input_type, COUNT(*) AS c FROM search_events GROUP BY input_type ORDER BY c DESC LIMIT 20`
+  ).all();
+  return jsonResponse({
+    success: true,
+    overview: {
+      total: Number(total?.c || 0),
+      matched: Number(matched?.c || 0),
+      not_found: Number(notFound?.c || 0),
+      inconclusive: Number(inconclusive?.c || 0),
+      by_input_type: (byType.results || []).map((r) => ({
+        input_type: r.input_type || 'unknown',
+        count: Number(r.c || 0)
+      }))
+    }
+  });
+}
+
+async function adminSearchHistoryRoute(request, env) {
+  await requireAdmin(request, env);
+  const db = requireDatabase(env);
+  const url = new URL(request.url);
+  const page = Math.max(1, Number(url.searchParams.get('page') || 1));
+  const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || 25)));
+  const offset = (page - 1) * limit;
+  const q = clean(url.searchParams.get('q') || '', 120).toLowerCase();
+  const brand = clean(url.searchParams.get('brand') || '', 80).toLowerCase();
+  const barcode = clean(url.searchParams.get('barcode') || '', 40);
+  const classification = clean(url.searchParams.get('classification') || '', 40).toLowerCase();
+  const input_type = clean(url.searchParams.get('input_type') || '', 40).toLowerCase();
+  const from = clean(url.searchParams.get('from') || '', 40);
+  const to = clean(url.searchParams.get('to') || '', 40);
+
+  let where = 'WHERE 1=1';
+  const binds = [];
+  if (q) {
+    where += ' AND (lower(query_text) LIKE ? OR lower(product_name) LIKE ? OR lower(brand) LIKE ?)';
+    const like = '%' + q + '%';
+    binds.push(like, like, like);
+  }
+  if (brand) {
+    where += ' AND lower(brand) LIKE ?';
+    binds.push('%' + brand + '%');
+  }
+  if (barcode) {
+    where += ' AND barcode LIKE ?';
+    binds.push('%' + barcode + '%');
+  }
+  if (classification) {
+    where += ' AND lower(classification) = ?';
+    binds.push(classification);
+  }
+  if (input_type) {
+    where += ' AND lower(input_type) = ?';
+    binds.push(input_type);
+  }
+  if (from) {
+    where += ' AND created_at >= ?';
+    binds.push(from);
+  }
+  if (to) {
+    where += ' AND created_at <= ?';
+    binds.push(to);
+  }
+
+  const countRow = await db.prepare(`SELECT COUNT(*) AS c FROM search_events ${where}`).bind(...binds).first();
+  const total = Number(countRow?.c || 0);
+  const { results } = await db.prepare(
+    `SELECT id, query_text, brand, barcode, input_type, product_name, category, classification, confidence, product_id, created_at
+     FROM search_events ${where}
+     ORDER BY created_at DESC
+     LIMIT ? OFFSET ?`
+  ).bind(...binds, limit, offset).all();
+
+  return jsonResponse({
+    success: true,
+    page,
+    limit,
+    total,
+    total_pages: Math.max(1, Math.ceil(total / limit)),
+    events: results || []
+  });
+}
+
+async function adminSearchOpportunitiesRoute(request, env) {
+  await requireAdmin(request, env);
+  const db = requireDatabase(env);
+  const missing = await db.prepare(
+    `SELECT
+       COALESCE(NULLIF(trim(query_text), ''), NULLIF(trim(barcode), ''), '(unknown)') AS key_label,
+       MAX(query_text) AS query_text,
+       MAX(brand) AS brand,
+       MAX(barcode) AS barcode,
+       MAX(category) AS category,
+       COUNT(*) AS hits,
+       MAX(created_at) AS last_seen
+     FROM search_events
+     WHERE lower(classification) IN ('not_found','missing','unverified','no_match','grey','unknown')
+        OR product_name = '' OR product_name IS NULL
+     GROUP BY key_label
+     ORDER BY hits DESC, last_seen DESC
+     LIMIT 40`
+  ).all();
+
+  const brands = await db.prepare(
+    `SELECT brand AS name, COUNT(*) AS hits, MAX(created_at) AS last_seen
+     FROM search_events
+     WHERE trim(brand) != ''
+     GROUP BY brand
+     ORDER BY hits DESC
+     LIMIT 25`
+  ).all();
+
+  const categories = await db.prepare(
+    `SELECT category AS name, COUNT(*) AS hits
+     FROM search_events
+     WHERE trim(category) != ''
+     GROUP BY category
+     ORDER BY hits DESC
+     LIMIT 20`
+  ).all();
+
+  const barcodes = await db.prepare(
+    `SELECT barcode AS name, COUNT(*) AS hits, MAX(created_at) AS last_seen
+     FROM search_events
+     WHERE trim(barcode) != '' AND lower(classification) IN ('not_found','missing','unverified','no_match','grey')
+     GROUP BY barcode
+     ORDER BY hits DESC
+     LIMIT 25`
+  ).all();
+
+  return jsonResponse({
+    success: true,
+    missing_products: missing.results || [],
+    requested_brands: brands.results || [],
+    requested_categories: categories.results || [],
+    missing_barcodes: barcodes.results || [],
+    note: 'Opportunities are based on anonymous search demand — not authenticity conclusions.'
+  });
+}
+
+
 async function requireAdmin(request, env) {
   const user = await requireUser(request, env);
   const fromEnv = adminIdsFromEnv(env);
@@ -5362,7 +5646,7 @@ async function stripeWebhookRoute(request, env) {
 
 async function initiateFlutterwaveCheckoutRoute(request, env, preloaded) {
   const user = preloaded?.user || (await requireUser(request, env));
-  const secret = clean(env.FLW_SECRET_KEY || env.FLUTTERWAVE_SECRET_KEY || '', 200);
+  const secret = flutterwaveSecret(env);
   if (!secret) {
     return jsonResponse({
       success: false,
@@ -5515,12 +5799,26 @@ async function initiateFlutterwaveCheckoutRoute(request, env, preloaded) {
         `UPDATE payments SET status = 'failed', raw_json = ? WHERE id = ?`
       ).bind(JSON.stringify(flwData).slice(0, 4000), paymentId).run();
     } catch (_) {}
+    const flwMsg = String(flwData.message || flwData.data?.message || '');
+    let hint =
+      'Confirm FLW_SECRET_KEY is the Flutterwave Secret key (FLWSECK_TEST_… for test). Public key (FLWPUBK_…) will not work.';
+    if (/approv|review|pending|not.*activ|disabled|restrict/i.test(flwMsg)) {
+      hint =
+        'Flutterwave account may still be under review. Test mode usually still works with TEST secret keys. Complete KYC in the Flutterwave dashboard, or keep using FLWSECK_TEST_… until live is approved.';
+    }
+    if (/currency/i.test(flwMsg)) {
+      hint =
+        'Enable this currency in Flutterwave or try USD first. Some accounts need currency activation under Settings.';
+    }
+    if (/auth|unauthorized|invalid.*key|secret/i.test(flwMsg)) {
+      hint =
+        'Secret key rejected. Use Secret key from Flutterwave → Settings → API Keys. Name the Cloudflare secret exactly FLW_SECRET_KEY.';
+    }
     return jsonResponse({
       success: false,
       code: 'FLUTTERWAVE_INIT_FAILED',
-      error:
-        flwData.message ||
-        'Flutterwave could not start checkout. Confirm USD/GBP/CAD is enabled on your Flutterwave account.',
+      error: flwMsg || 'Flutterwave could not start checkout.',
+      hint,
       currency,
       amount_minor: amountMinor,
       flutterwave: flwData
@@ -5556,8 +5854,8 @@ async function initiateFlutterwaveCheckoutRoute(request, env, preloaded) {
 }
 
 async function flutterwaveWebhookRoute(request, env) {
-  const secretHash = clean(env.FLW_SECRET_HASH || env.FLUTTERWAVE_SECRET_HASH || '', 200);
-  const secretKey = clean(env.FLW_SECRET_KEY || env.FLUTTERWAVE_SECRET_KEY || '', 200);
+  const secretHash = flutterwaveHash(env);
+  const secretKey = flutterwaveSecret(env);
   if (!secretKey) {
     return jsonResponse({ success: false, error: 'Flutterwave not configured' }, 503);
   }
@@ -5644,6 +5942,48 @@ async function flutterwaveWebhookRoute(request, env) {
   return jsonResponse({ success: true });
 }
 
+
+async function paymentProvidersStatusRoute(env) {
+  const flw = flutterwaveSecret(env);
+  const flwHash = flutterwaveHash(env);
+  const paystack = readSecret(env, ['PAYSTACK_SECRET_KEY']);
+  const stripe = readSecret(env, ['STRIPE_SECRET_KEY']);
+  return jsonResponse({
+    success: true,
+    version: VERSION,
+    providers: {
+      paystack_ngn: {
+        configured: !!paystack,
+        collects: ['NGN'],
+        note: 'Nigerian naira via Paystack'
+      },
+      flutterwave_international: {
+        configured: !!flw,
+        secret_length: flw ? flw.length : 0,
+        secret_prefix: flw ? flw.slice(0, 12) + '…' : null,
+        looks_like_test: flw ? /TEST|test/i.test(flw) : false,
+        looks_like_live: flw ? /FLWSECK_LIVE|LIVE/i.test(flw) && !/TEST/i.test(flw) : false,
+        webhook_hash_configured: !!flwHash,
+        collects: ['USD', 'GBP', 'CAD'],
+        note: 'USD/GBP/CAD in-currency (no NGN conversion). Use test keys until Flutterwave approves live.'
+      },
+      stripe_international: {
+        configured: !!stripe,
+        collects: ['USD', 'GBP', 'CAD'],
+        note: 'Often unavailable for standard Nigerian Stripe accounts'
+      }
+    },
+    expected_secret_names: {
+      flutterwave: ['FLW_SECRET_KEY', 'FLUTTERWAVE_SECRET_KEY'],
+      flutterwave_webhook_hash: ['FLW_SECRET_HASH'],
+      paystack: ['PAYSTACK_SECRET_KEY']
+    },
+    if_flutterwave_not_configured:
+      'In Cloudflare Dashboard open the Worker named truemark-ai → Settings → Variables and Secrets → Add Secret named exactly FLW_SECRET_KEY (not FLW_SECRET). Paste the full Flutterwave Secret Key. Save. No redeploy required, but wait ~10s and retry.'
+  });
+}
+
+
 async function unifiedCheckoutRoute(request, env) {
   const user = await requireUser(request, env);
   const body = await readJson(request);
@@ -5672,7 +6012,7 @@ async function unifiedCheckoutRoute(request, env) {
     await ensureBusinessTables(db);
     const business = await getBusinessForUser(db, user.id);
     const prefer = clean(body.provider || '', 20).toLowerCase();
-    const hasFlw = !!clean(env.FLW_SECRET_KEY || env.FLUTTERWAVE_SECRET_KEY || '', 200);
+    const hasFlw = !!flutterwaveSecret(env);
     const hasStripe = !!clean(env.STRIPE_SECRET_KEY || '', 200);
 
     // Nigeria / most of Africa: Flutterwave first (Stripe often unavailable)
@@ -5948,7 +6288,7 @@ async function verifyPaymentRoute(request, env) {
       return jsonResponse({ success: false, error: 'Currency mismatch' }, 400);
     }
   } else if (provider === 'flutterwave') {
-    const sk = clean(env.FLW_SECRET_KEY || env.FLUTTERWAVE_SECRET_KEY || '', 200);
+    const sk = flutterwaveSecret(env);
     if (!sk) {
       return jsonResponse({ success: false, error: 'Flutterwave not configured' }, 503);
     }
@@ -6756,8 +7096,14 @@ async function handleRequest(request, env) {
     const body = await readJson(request, MAX_IMAGE_CHARS + 10000);
     try {
       const result = await identifyProductPipeline(body, env);
+      await recordSearchEvent(env, eventFromIdentifyBodyResult(body, result));
       return jsonResponse(result);
     } catch (e) {
+      await recordSearchEvent(env, eventFromIdentifyBodyResult(body, {
+        success: false,
+        classification: 'not_found',
+        error: errorMessage(e)
+      }));
       return jsonResponse({ success: false, error: errorMessage(e) }, 500);
     }
   }
@@ -6816,6 +7162,7 @@ async function handleRequest(request, env) {
         setTimeout(() => reject(new Error('Barcode lookup timed out')), 14000)
       );
       const result = await Promise.race([barcodePromise, timeoutPromise]);
+      await recordSearchEvent(env, eventFromIdentifyBodyResult(body, result));
       return jsonResponse(result);
     } catch (e) {
       return jsonResponse(
@@ -6874,6 +7221,7 @@ if (path.startsWith('/products/barcode/') && method === 'GET') {
         setTimeout(() => reject(new Error('Barcode lookup timed out')), 14000)
       )
     ]);
+    await recordSearchEvent(env, eventFromIdentifyBodyResult({ barcode }, result));
     return jsonResponse(result);
   } catch (e) {
     return jsonResponse(
@@ -6957,6 +7305,9 @@ if (path.startsWith('/products/barcode/') && method === 'GET') {
   }
   if (path === '/business/geo' && method === 'GET') {
     return businessGeoRoute(request, env);
+  }
+  if (path === '/business/payment-providers' && method === 'GET') {
+    return paymentProvidersStatusRoute(env);
   }
   if (path === '/business/billing-preference' && method === 'POST') {
     try {
@@ -7188,6 +7539,30 @@ if (path.startsWith('/products/barcode/') && method === 'GET') {
   }
 
 
+  if (path === '/admin/search/overview' && method === 'GET') {
+    try { return await adminSearchOverviewRoute(request, env); }
+    catch (e) {
+      if (String(errorMessage(e)).includes('ADMIN')) return jsonResponse({ success: false, error: 'Admin only' }, 403);
+      if (errorMessage(e) === 'AUTH_REQUIRED') return jsonResponse({ success: false, error: 'Sign in required' }, 401);
+      return jsonResponse({ success: false, error: errorMessage(e) }, 400);
+    }
+  }
+  if (path === '/admin/search/history' && method === 'GET') {
+    try { return await adminSearchHistoryRoute(request, env); }
+    catch (e) {
+      if (String(errorMessage(e)).includes('ADMIN')) return jsonResponse({ success: false, error: 'Admin only' }, 403);
+      if (errorMessage(e) === 'AUTH_REQUIRED') return jsonResponse({ success: false, error: 'Sign in required' }, 401);
+      return jsonResponse({ success: false, error: errorMessage(e) }, 400);
+    }
+  }
+  if (path === '/admin/search/opportunities' && method === 'GET') {
+    try { return await adminSearchOpportunitiesRoute(request, env); }
+    catch (e) {
+      if (String(errorMessage(e)).includes('ADMIN')) return jsonResponse({ success: false, error: 'Admin only' }, 403);
+      if (errorMessage(e) === 'AUTH_REQUIRED') return jsonResponse({ success: false, error: 'Sign in required' }, 401);
+      return jsonResponse({ success: false, error: errorMessage(e) }, 400);
+    }
+  }
   if (path === '/admin/stats' && method === 'GET') {
     try { return await adminStatsRoute(request, env); }
     catch (e) {
