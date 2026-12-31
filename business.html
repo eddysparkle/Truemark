@@ -2669,16 +2669,14 @@
     if ($("billingCurrencyLabel")) $("billingCurrencyLabel").textContent = billingCurrency || "—";
     var hint = $("billingLocaleHint");
     if (hint) {
-      if (billingCurrency === "GBP" || billingCurrency === "CAD") {
+      if (billingCurrency === "GBP" || billingCurrency === "CAD" || billingCurrency === "USD") {
         hint.textContent =
-          "Prices shown in " +
           billingCurrency +
-          " for planning only. Online Paystack checkout is NGN or USD — switch country to pay, or request an invoice.";
-      } else if (billingCurrency === "USD") {
-        hint.textContent =
-          "USD online checkout only works if USD is enabled on the TrueMark Paystack account. Use NGN if USD initialize fails.";
+          " is charged in " +
+          billingCurrency +
+          " via Stripe (not converted to Naira). Requires STRIPE_SECRET_KEY on the Worker. NGN still uses Paystack.";
       } else {
-        hint.textContent = "Nigerian naira pricing (unchanged). Paystack NGN checkout is the primary live path.";
+        hint.textContent = "Nigerian naira pricing. Charged in NGN via Paystack (no FX conversion).";
       }
     }
     if ($("billingCountry") && billingCountry) {
@@ -3593,40 +3591,45 @@
     }
   };
 
+  async function startCheckout(forceCurrency, forceCountry) {
+    var cur = String(forceCurrency || billingCurrency || "NGN").toUpperCase();
+    var country = String(forceCountry || billingCountry || "NG").toUpperCase();
+    const data = await api("/business/checkout", {
+      method: "POST",
+      body: JSON.stringify({
+        plan_code: $("planSelect").value,
+        billing_cycle: $("billingCycle").value,
+        currency: cur,
+        billing_country: country,
+        callback_url: location.href.split("#")[0]
+      })
+    });
+    if (data.authorization_url) {
+      location.href = data.authorization_url;
+      return;
+    }
+    if (data.code === "STRIPE_NOT_CONFIGURED") {
+      var setup = (data.setup || []).join("\n• ");
+      alert(
+        (data.error || "Stripe is required for USD/GBP/CAD.") +
+          "\n\nThese currencies are charged in-currency (not converted to Naira).\n\nSetup:\n• " +
+          setup
+      );
+      return;
+    }
+    if (data.code === "CURRENCY_NOT_SUPPORTED") {
+      alert(
+        (data.error || "Currency not supported by Paystack merchant.") +
+          "\n\nFor USD/GBP/CAD without Naira conversion, configure Stripe (STRIPE_SECRET_KEY). NGN continues on Paystack."
+      );
+      return;
+    }
+    alert(data.error || data.paystack_message || data.stripe?.message || "No checkout URL");
+  }
+
   $("btnCheckout").onclick = async () => {
     try {
-      var cur = String(billingCurrency || "NGN").toUpperCase();
-      var chargeable = ["NGN", "USD"];
-      var meta = window.__truemarkPricingMeta || {};
-      if (Array.isArray(meta.chargeable) && meta.chargeable.length) {
-        chargeable = meta.chargeable.map(function (c) { return String(c).toUpperCase(); });
-      }
-      if (chargeable.indexOf(cur) < 0) {
-        alert(
-          cur +
-            " is shown for pricing only. This Paystack setup can collect " +
-            chargeable.join(" / ") +
-            ". Switch billing country to Nigeria (NGN) or United States (USD) to pay online, or email successfulutomi@gmail.com for an invoice in " +
-            cur +
-            "."
-        );
-        return;
-      }
-      const data = await api("/business/checkout", {
-        method: "POST",
-        body: JSON.stringify({
-          plan_code: $("planSelect").value,
-          billing_cycle: $("billingCycle").value,
-          currency: cur,
-          billing_country: billingCountry || "NG",
-          callback_url: location.href.split("#")[0]
-        })
-      });
-      if (data.authorization_url) {
-        location.href = data.authorization_url;
-      } else {
-        alert(data.error || data.paystack_message || "No checkout URL");
-      }
+      await startCheckout();
     } catch (e) {
       alert(e.message);
     }
