@@ -2051,30 +2051,26 @@
         </div>
       </div>
 
-      <div class="checkout-bar">
-        <div class="checkout-meta">
-          <p class="hint" id="selectedPlanLabel">Choose a plan above, then continue to payment</p>
-          <p class="checkout-sub">Paystack opens securely · plan activates after payment confirms</p>
-          <select id="planSelect" hidden aria-hidden="true">
-            <option value="professional">Professional</option>
-            <option value="business">Business</option>
-          </select>
-        </div>
-        <button type="button" class="btn btn-primary btn-checkout-lg" id="btnCheckout">Continue to Paystack</button>
-      </div>
+      <!-- planSelect kept for checkout payload; payment starts from the plan card CTA -->
+      <select id="planSelect" hidden aria-hidden="true">
+        <option value="professional">Professional</option>
+        <option value="business">Business</option>
+      </select>
+      <p class="checkout-inline-status" id="selectedPlanLabel" hidden>Choose a plan above</p>
+      <button type="button" id="btnCheckout" hidden aria-hidden="true">Checkout</button>
 
       <div class="sub-trust-row">
-        <span>Secure Paystack checkout</span>
+        <span>NGN → Paystack · USD/GBP/CAD → Flutterwave</span>
+        <span>Paid in the currency you selected</span>
         <span>Activates after payment confirms</span>
-        <span>Change plan anytime</span>
         <span>Admin approval required first</span>
       </div>
-      <p class="msg">Limits are enforced on the server. If payment succeeds but features do not unlock, contact support with your payment reference.</p>
+      <p class="msg checkout-quiet-note">Tap a paid plan card to open secure checkout. If payment succeeds but features do not unlock, contact support with your payment reference.</p>
 
       <div class="pay-history-card" id="payHistoryCard">
         <div class="pay-history-head">
           <h3>Payment history</h3>
-          <span class="pay-history-note">Recorded on this device after Paystack attempts</span>
+          <span class="pay-history-note">Recorded on this device after checkout attempts</span>
         </div>
         <div id="payHistoryList" class="pay-history-list">
           <p class="msg">No payments recorded yet.</p>
@@ -3047,7 +3043,13 @@
     }).join("");
 
     var ctaLabel = meta.cta || "Continue";
-    if (meta.selectable) ctaLabel = "Get " + (plan.name || "plan") + " access";
+    var curPay = String(billingCurrency || "NGN").toUpperCase();
+    if (meta.selectable) {
+      ctaLabel =
+        "Subscribe · " +
+        (plan.name || code) +
+        (curPay === "NGN" ? " (Paystack)" : " (Flutterwave)");
+    }
     if (code === "starter") ctaLabel = "Continue with Starter (free)";
     if (code === "enterprise") ctaLabel = "Contact sales";
 
@@ -3085,21 +3087,29 @@
 
     var cta = $("planFeaturedCta");
     if (cta) {
-      cta.onclick = function () {
+      cta.onclick = async function () {
         if (code === "enterprise") {
           window.location.href = "mailto:successfulutomi@gmail.com?subject=TrueMark%20Enterprise%20plan";
           return;
         }
         if (code === "starter") {
-          if ($("selectedPlanLabel")) $("selectedPlanLabel").textContent = "Starter is free — no payment required";
+          showToast ? showToast("Starter is free — no payment required") : alert("Starter is free — no payment required");
           return;
         }
         if (ps) ps.value = code;
-        if ($("selectedPlanLabel")) {
-          $("selectedPlanLabel").textContent = "Selected: " + (plan.name || code) + " (" + cycle + ")";
+        selectedPlanCode = code;
+        cta.disabled = true;
+        var prev = cta.textContent;
+        var cur = String(billingCurrency || "NGN").toUpperCase();
+        cta.textContent = cur === "NGN" ? "Opening Paystack…" : "Opening Flutterwave…";
+        try {
+          await startCheckout();
+        } catch (e) {
+          alert(e.message || "Checkout failed");
+        } finally {
+          cta.disabled = false;
+          cta.textContent = prev;
         }
-        var btn = $("btnCheckout");
-        if (btn) btn.click();
       };
     }
     updatePlanSwipeDots();
@@ -3594,11 +3604,16 @@
   async function startCheckout(forceCurrency, forceCountry) {
     var cur = String(forceCurrency || billingCurrency || "NGN").toUpperCase();
     var country = String(forceCountry || billingCountry || "NG").toUpperCase();
+    var planCode =
+      ($("planSelect") && $("planSelect").value) ||
+      selectedPlanCode ||
+      "professional";
+    if ($("planSelect")) $("planSelect").value = planCode;
     const data = await api("/business/checkout", {
       method: "POST",
       body: JSON.stringify({
-        plan_code: $("planSelect").value,
-        billing_cycle: $("billingCycle").value,
+        plan_code: planCode,
+        billing_cycle: ($("billingCycle") && $("billingCycle").value) || "monthly",
         currency: cur,
         billing_country: country,
         callback_url: location.href.split("#")[0]
@@ -3628,7 +3643,8 @@
       );
       return;
     }
-    alert(data.error || data.paystack_message || data.stripe?.message || "No checkout URL");
+    var extra = data.hint ? ("\n\n" + data.hint) : "";
+    alert((data.error || data.paystack_message || data.stripe?.message || "No checkout URL") + extra);
   }
 
   $("btnCheckout").onclick = async () => {
