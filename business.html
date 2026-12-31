@@ -2674,7 +2674,7 @@
           billingCurrency +
           " is charged in " +
           billingCurrency +
-          " via Stripe (not converted to Naira). Requires STRIPE_SECRET_KEY on the Worker. NGN still uses Paystack.";
+          " (not converted to Naira) via Flutterwave when FLW_SECRET_KEY is set. NGN still uses Paystack.";
       } else {
         hint.textContent = "Nigerian naira pricing. Charged in NGN via Paystack (no FX conversion).";
       }
@@ -3608,11 +3608,15 @@
       location.href = data.authorization_url;
       return;
     }
-    if (data.code === "STRIPE_NOT_CONFIGURED") {
-      var setup = (data.setup || []).join("\n• ");
+    if (
+      data.code === "STRIPE_NOT_CONFIGURED" ||
+      data.code === "FLUTTERWAVE_NOT_CONFIGURED" ||
+      data.code === "INTERNATIONAL_PROVIDER_REQUIRED"
+    ) {
+      var setup = (data.setup_flutterwave || data.setup || []).join("\n• ");
       alert(
-        (data.error || "Stripe is required for USD/GBP/CAD.") +
-          "\n\nThese currencies are charged in-currency (not converted to Naira).\n\nSetup:\n• " +
+        (data.error || "International payments need Flutterwave.") +
+          "\n\nUSD / GBP / CAD are charged in that currency (not converted to Naira).\nStripe is often unavailable in Nigeria — use Flutterwave.\n\nSetup:\n• " +
           setup
       );
       return;
